@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Эволюция: от пещеры до звёзд</title>
+<style>
+  :root {
+    --bg1: #3b2a1a; --bg2: #1a120b; --accent: #e0a458;
+    --card: rgba(0,0,0,.35); --text: #f3ead8; --muted: #b9ad98;
+    --good: #6fcf7a; --bad: #e86a5c; --hp: #d9534f; --xp: #5bc0de;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(ellipse at top, var(--bg1), var(--bg2));
+    background-attachment: fixed; transition: background .8s;
+  }
+  header { padding: 14px 18px 6px; text-align: center; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: .5px; }
+  h1 span { color: var(--accent); }
+  .era-title { font-size: 15px; color: var(--muted); margin-top: 4px; }
+  .timeline { display: flex; justify-content: center; gap: 4px; margin: 10px auto 0; flex-wrap: wrap; }
+  .timeline div {
+    width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 20px; background: rgba(255,255,255,.06); opacity: .35; border: 2px solid transparent;
+  }
+  .timeline div.done { opacity: .8; }
+  .timeline div.cur { opacity: 1; border-color: var(--accent); box-shadow: 0 0 12px var(--accent); }
+
+  .resources { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px; }
+  .res { background: var(--card); padding: 6px 12px; border-radius: 20px; font-variant-numeric: tabular-nums; font-size: 15px; }
+  .res small { color: var(--good); font-size: 11px; margin-left: 4px; }
+
+  main { display: grid; grid-template-columns: 280px 1fr 330px; gap: 14px; padding: 0 14px 14px; max-width: 1250px; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; border: 1px solid rgba(255,255,255,.07); }
+  .card h2 { margin: 0 0 10px; font-size: 16px; color: var(--accent); }
+
+  .hero-face { font-size: 64px; text-align: center; line-height: 1.1; }
+  .hero-name { text-align: center; font-weight: 600; margin-bottom: 8px; }
+  .bar { height: 14px; background: rgba(255,255,255,.1); border-radius: 7px; overflow: hidden; margin: 4px 0 8px; position: relative; }
+  .bar > i { display: block; height: 100%; transition: width .25s; }
+  .bar > span { position: absolute; inset: 0; font-size: 10px; text-align: center; line-height: 14px; font-weight: 600; text-shadow: 0 1px 2px #000; }
+  .stat { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
+  .stat b { font-variant-numeric: tabular-nums; }
+
+  button {
+    font: inherit; color: var(--text); cursor: pointer; border: 1px solid rgba(255,255,255,.15);
+    background: rgba(255,255,255,.08); border-radius: 10px; padding: 10px 12px; transition: .15s;
+  }
+  button:hover:not(:disabled) { background: rgba(255,255,255,.16); transform: translateY(-1px); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: #1b130a; font-weight: 700; border-color: transparent; }
+  button.danger { background: #8b2e25; border-color: transparent; }
+
+  .actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .action { position: relative; overflow: hidden; text-align: left; }
+  .action .t { font-weight: 600; display: block; }
+  .action .d { font-size: 12px; color: var(--muted); }
+  .action .prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); width: 0; }
+
+  .goal { margin-top: 14px; padding: 12px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 14px; }
+  .goal ul { margin: 6px 0 0; padding-left: 18px; }
+  .goal li.ok { color: var(--good); }
+
+  .tech { padding: 10px; border-radius: 10px; background: rgba(255,255,255,.05); margin-bottom: 8px; }
+  .tech.done { border-left: 4px solid var(--good); opacity: .75; }
+  .tech .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tech .name { font-weight: 600; }
+  .tech .desc { font-size: 12px; color: var(--muted); margin: 3px 0 6px; }
+  .tech .cost { font-size: 12px; }
+  .tech .cost .no { color: var(--bad); }
+  .tech button { padding: 6px 10px; font-size: 13px; }
+
+  .log { max-height: 180px; overflow-y: auto; font-size: 13px; line-height: 1.5; margin-top: 14px; }
+  .log div { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .log .g { color: var(--good); } .log .b { color: var(--bad); } .log .a { color: var(--accent); }
+
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; place-items: center; z-index: 10; padding: 12px; }
+  .overlay.show { display: grid; }
+  .modal { background: linear-gradient(160deg, #2a2a35, #15151c); border-radius: 16px; padding: 20px; width: min(520px, 100%); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 10px 40px #000; }
+  .modal h3 { margin: 0 0 8px; color: var(--accent); }
+  .modal p { line-height: 1.55; color: #ddd; }
+
+  .battle { display: flex; justify-content: space-around; align-items: center; margin: 10px 0; }
+  .fighter { text-align: center; width: 45%; }
+  .fighter .face { font-size: 70px; transition: transform .15s; }
+  .fighter .face.hit { animation: shake .3s; }
+  .fighter .face.atk { transform: scale(1.2); }
+  @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); filter: brightness(2) hue-rotate(-30deg); } 75% { transform: translateX(8px); } }
+  .vs { font-size: 26px; font-weight: 800; color: var(--accent); }
+  .battle-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .battle-log { height: 110px; overflow-y: auto; background: rgba(0,0,0,.3); border-radius: 8px; padding: 8px; font-size: 13px; line-height: 1.5; }
+  .float { position: fixed; pointer-events: none; font-weight: 800; font-size: 22px; animation: up 1s forwards; z-index: 20; text-shadow: 0 2px 4px #000; }
+  @keyframes up { to { transform: translateY(-50px); opacity: 0; } }
+  footer { text-align: center; padding: 10px 0 24px; }
+  footer button { font-size: 12px; padding: 6px 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌍 Эволюция: <span>от пещеры до звёзд</span></h1>
+  <div class="era-title" id="eraTitle"></div>
+  <div class="timeline" id="timeline"></div>
+</header>
+<div class="resources" id="resources"></div>
+
+<main>
+  <section class="card" id="heroCard"></section>
+  <section class="card">
+    <h2 id="actionsTitle">Действия</h2>
+    <div class="actions" id="actions"></div>
+    <div class="goal" id="goal"></div>
+    <div class="log" id="log"></div>
+  </section>
+  <section class="card">
+    <h2>🔬 Технологии эпохи</h2>
+    <div id="techs"></div>
+  </section>
+</main>
+<footer>
+  <button id="resetBtn" class="danger">Начать заново</button>
+</footer>
+
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+
+<script>
+// ===================== ДАННЫЕ =====================
+const RES = {
+  food:      { i: '🍖', n: 'Еда' },
+  wood:      { i: '🪵', n: 'Дерево' },
+  stone:     { i: '🪨', n: 'Камень' },
+  metal:     { i: '⛓️', n: 'Металл' },
+  knowledge: { i: '📜', n: 'Знания' },
+  energy:    { i: '⚡', n: 'Энергия' },
+};
+
+const ERAS = [
+  {
+    name: 'Каменный век', icon: '🪨', hero: '🧔', title: 'Охотник племени',
+    bg: ['#4a331d', '#1b120a'], accent: '#e0a458',
+    res: ['food', 'wood', 'stone'],
+    acts: { food: ['Собирать ягоды и охотиться', 'Еда для племени'], mat: ['Собирать хворост и камни', 'Дерево и камень'] },
+    hunt: ['Выйти на охоту', 'Сразиться с дикими зверями'],
+    skill: { n: 'Бросок копья', mult: 2.2 },
+    intro: 'Холодная пещера, треск костра... Ты — простой охотник. Твоё племя голодает, а вокруг бродят хищники. Но в твоих глазах горит искра — искра разума, которая однажды поднимет человечество к звёздам.',
+    enemies: [
+      { n: 'Волк', e: '🐺', m: 0.8 }, { n: 'Дикий кабан', e: '🐗', m: 1.0 }, { n: 'Саблезубый тигр', e: '🐯', m: 1.3 },
+    ],
+    boss: { n: 'Шерстистый мамонт', e: '🦣' },
+    techs: [
+      { id: 'fire', n: '🔥 Огонь', d: 'Племя греется у костра. +0.5 еды/сек', type: 'econ', res: 'food', cost: { wood: 15 } },
+      { id: 'spear', n: '🗡️ Каменное копьё', d: 'Оружие: +4 к атаке', type: 'weapon', cost: { wood: 10, stone: 15 } },
+      { id: 'furs', n: '🦺 Одежда из шкур', d: 'Броня: +15 здоровья, +1 защиты', type: 'armor', cost: { food: 20, stone: 10 } },
+    ],
+  },
+  {
+    name: 'Век земледелия и бронзы', icon: '🌾', hero: '👨‍🌾', title: 'Вождь поселения',
+    bg: ['#4d4220', '#1c180a'], accent: '#e6c35c',
+    res: ['food', 'wood', 'stone', 'metal', 'knowledge'],
+    acts: { food: ['Возделывать поля', 'Урожай пшеницы'], mat: ['Добывать медь и олово', 'Дерево, камень, металл'], know: ['Наблюдать за звёздами', 'Первые знания'] },
+    hunt: ['Защищать деревню', 'Отбиться от налётчиков'],
+    skill: { n: 'Удар бронзовым топором', mult: 2.3 },
+    intro: 'Вы научились сажать зерно, и кочевая жизнь осталась позади. Выросла первая деревня, а в печах плавится бронза. Но богатство привлекает врагов...',
+    enemies: [
+      { n: 'Разбойник', e: '🥷', m: 0.8 }, { n: 'Стая шакалов', e: '🐕', m: 1.0 }, { n: 'Колесничий', e: '🏹', m: 1.3 },
+    ],
+    boss: { n: 'Царь-завоеватель', e: '🤴' },
+    techs: [
+      { id: 'farm', n: '🌾 Земледелие', d: 'Поля кормят всех. +1 еды/сек', type: 'econ', res: 'food', cost: { wood: 25, knowledge: 10 } },
+      { id: 'bronze', n: '⚔️ Бронзовый меч', d: 'Оружие: +10 к атаке', type: 'weapon', cost: { metal: 20, wood: 15 } },
+      { id: 'writing', n: '✍️ Письменность', d: '+0.4 знаний/сек, броня из бронзы: +35 здоровья, +3 защиты', type: 'armor', res: 'knowledge', cost: { stone: 30, knowledge: 15 } },
+    ],
+  },
+  {
+    name: 'Античность', icon: '🏛️', hero: '🧑‍🦱', title: 'Полководец',
+    bg: ['#2f4a5c', '#0e1820'], accent: '#f0d080',
+    res: ['food', 'wood', 'stone', 'metal', 'knowledge'],
+    acts: { food: ['Торговать на рынке', 'Оливки и вино'], mat: ['Строить в каменоломнях', 'Мрамор и железо'], know: ['Спорить с философами', 'Наука и логика'] },
+    hunt: ['Поход на границу', 'Сражения с варварами'],
+    skill: { n: 'Строй фаланги', mult: 2.4 },
+    intro: 'Мраморные колонны, театры и академии. Философы спорят о природе мира, а инженеры строят акведуки. Но у границ империи собираются варварские орды.',
+    enemies: [
+      { n: 'Варвар', e: '🪓', m: 0.8 }, { n: 'Лев арены', e: '🦁', m: 1.0 }, { n: 'Гладиатор', e: '🛡️', m: 1.3 },
+    ],
+    boss: { n: 'Боевой слон', e: '🐘' },
+    techs: [
+      { id: 'philosophy', n: '🏛️ Философия', d: '+1 знаний/сек', type: 'econ', res: 'knowledge', cost: { knowledge: 40, stone: 30 } },
+      { id: 'iron', n: '🗡️ Железный гладиус', d: 'Оружие: +20 к атаке', type: 'weapon', cost: { metal: 50, wood: 30 } },
+      { id: 'legion', n: '🛡️ Доспех легионера', d: 'Броня: +80 здоровья, +6 защиты', type: 'armor', cost: { metal: 40, food: 60 } },
+    ],
+  },
+  {
+    name: 'Средневековье', icon: '🏰', hero: '🤺', title: 'Рыцарь',
+    bg: ['#3a2c4a', '#120c18'], accent: '#c9a2f0',
+    res: ['food', 'wood', 'stone', 'metal', 'knowledge'],
+    acts: { food: ['Собирать оброк', 'Хлеб с мельниц'], mat: ['Строить замок', 'Сталь и камень'], know: ['Переписывать рукописи', 'Знания монастырей'] },
+    hunt: ['Странствовать', 'Подвиги и опасности'],
+    skill: { n: 'Таранный удар копьём', mult: 2.5 },
+    intro: 'Над холмами поднялись замки. Кузнецы куют сталь, монахи хранят знания в библиотеках. Говорят, в горах проснулся древний ящер...',
+    enemies: [
+      { n: 'Чёрный рыцарь', e: '♞', m: 0.8 }, { n: 'Лесной тролль', e: '👺', m: 1.0 }, { n: 'Тёмный колдун', e: '🧙', m: 1.3 },
+    ],
+    boss: { n: 'Горный дракон', e: '🐉' },
+    techs: [
+      { id: 'mills', n: '🌬️ Мельницы', d: '+2 еды/сек и +0.5 металла/сек', type: 'econ', res: 'metal', cost: { wood: 80, stone: 60 } },
+      { id: 'steel', n: '⚔️ Стальной меч', d: 'Оружие: +38 к атаке', type: 'weapon', cost: { metal: 90, knowledge: 40 } },
+      { id: 'plate', n: '🛡️ Рыцарские латы', d: 'Броня: +170 здоровья, +11 защиты', type: 'armor', cost: { metal: 110, food: 100 } },
+    ],
+  },
+  {
+    name: 'Индустриальная эпоха', icon: '🏭', hero: '👷', title: 'Инженер',
+    bg: ['#4a3a30', '#15100c'], accent: '#f08c4a',
+    res: ['food', 'wood', 'stone', 'metal', 'knowledge', 'energy'],
+    acts: { food: ['Фермы на паровых тракторах', 'Много еды'], mat: ['Работать на заводе', 'Сталь, уголь, кирпич'], know: ['Изобретать в мастерской', 'Чертежи и патенты'], energy: ['Топить паровые котлы', 'Энергия пара'] },
+    hunt: ['Патрулировать железную дорогу', 'Бандиты и машины'],
+    skill: { n: 'Залп из винтовки', mult: 2.6 },
+    intro: 'Пар, дым и шестерёнки! Паровые машины изменили мир за одно поколение. Города растут, поезда несутся через континенты. Но не все машины подчиняются людям...',
+    enemies: [
+      { n: 'Бандит', e: '🤠', m: 0.8 }, { n: 'Воздушный пират', e: '🎈', m: 1.0 }, { n: 'Механический голем', e: '⚙️', m: 1.3 },
+    ],
+    boss: { n: 'Бронепоезд-призрак', e: '🚂' },
+    techs: [
+      { id: 'steam', n: '♨️ Паровой двигатель', d: '+1 энергии/сек, +2 металла/сек', type: 'econ', res: 'energy', cost: { metal: 150, wood: 120 } },
+      { id: 'rifle', n: '🔫 Винтовка', d: 'Оружие: +70 к атаке', type: 'weapon', cost: { metal: 180, knowledge: 90 } },
+      { id: 'cuirass', n: '🦺 Стальная кираса', d: 'Броня: +330 здоровья, +20 защиты', type: 'armor', cost: { metal: 200, energy: 40 } },
+    ],
+  },
+  {
+    name: 'Атомная эпоха', icon: '⚛️', hero: '🧑‍🔬', title: 'Учёный',
+    bg: ['#1f4a3a', '#08170f'], accent: '#7cf0a8',
+    res: ['food', 'wood', 'stone', 'metal', 'knowledge', 'energy'],
+    acts: { food: ['Агрокомплексы', 'Изобилие еды'], mat: ['Добывать уран и сталь', 'Металл и материалы'], know: ['Исследования в лаборатории', 'Ядерная физика'], energy: ['Электростанции', 'Электричество'] },
+    hunt: ['Исследовать зону', 'Опасности радиации'],
+    skill: { n: 'Тесла-разряд', mult: 2.7 },
+    intro: 'Человечество расщепило атом. Электричество в каждом доме, а первые спутники уже мечтают о космосе. Но в заброшенной зоне после аварии завелось нечто страшное...',
+    enemies: [
+      { n: 'Мутант', e: '🧟', m: 0.8 }, { n: 'Робот-охранник', e: '🦾', m: 1.0 }, { n: 'Гигантский скорпион', e: '🦂', m: 1.3 },
+    ],
+    boss: { n: 'Атомный монстр', e: '☢️' },
+    techs: [
+      { id: 'electric', n: '💡 Электричество', d: '+3 энергии/сек, +2 знаний/сек', type: 'econ', res: 'energy', cost: { metal: 280, knowledge: 200 } },
+      { id: 'tesla', n: '⚡ Тесла-пушка', d: 'Оружие: +130 к атаке', type: 'weapon', cost: { metal: 320, energy: 150 } },
+      { id: 'kevlar', n: '🥽 Защитный костюм', d: 'Броня: +650 здоровья, +36 защиты', type: 'armor', cost: { metal: 300, knowledge: 220 } },
+    ],
+  },
+  {
+    name: 'Информационная эпоха', icon: '💻', hero: '🧑‍💻', title: 'Хакер',
+    bg: ['#1a2a55', '#060a1c'], accent: '#5ec8ff',
+    res: ['food', 'wood', 'stone', 'metal', 'knowledge', 'energy'],
+    acts: { food: ['Заказать доставку', 'Еда к двери'], mat: ['Собирать микросхемы', 'Кремний и металл'], know: ['Учиться онлайн', 'Терабайты знаний'], energy: ['Солнечные панели', 'Чистая энергия'] },
+    hunt: ['Войти в киберпространство', 'Сражения в сети'],
+    skill: { n: 'DDoS-удар', mult: 2.8 },
+    intro: 'Весь мир соединён в одну сеть. Информация летит со скоростью света, а компьютеры умнеют с каждым годом. В глубинах интернета зарождается цифровая угроза...',
+    enemies: [
+      { n: 'Компьютерный вирус', e: '🦠', m: 0.8 }, { n: 'Боевой дрон', e: '🛸', m: 1.0 }, { n: 'Злой хакер', e: '🕶️', m: 1.3 },
+    ],
+    boss: { n: 'Супервирус «Червь»', e: '🪱' },
+    techs: [
+      { id: 'internet', n: '🌐 Интернет', d: '+6 знаний/сек, +3 энергии/сек', type: 'econ', res: 'knowledge', cost: { knowledge: 500, energy: 300 } },
+      { id: 'plasma', n: '🔵 Плазменный бластер', d: 'Оружие: +240 к атаке', type: 'weapon', cost: { metal: 600, energy: 400 } },
+      { id: 'exo', n: '🦿 Экзоскелет', d: 'Броня: +1250 здоровья, +65 защиты', type: 'armor', cost: { metal: 650, knowledge: 450 } },
+    ],
+  },
+  {
+    name: 'Эра ИИ и космоса', icon: '🚀', hero: '👩‍🚀', title: 'Космонавт',
+    bg: ['#2a1a4a', '#05030f'], accent: '#ff7ae0',
+    res: ['food', 'wood', 'stone', 'metal', 'knowledge', 'energy'],
+    acts: { food: ['Синтезировать пищу', 'Еда из молекул'], mat: ['Добывать на астероидах', 'Редкие металлы'], know: ['Работать с нейросетью', 'Знания от ИИ'], energy: ['Термоядерный реактор', 'Энергия звёзд'] },
+    hunt: ['Патруль на орбите', 'Угрозы будущего'],
+    skill: { n: 'Квантовый разрез', mult: 3.0 },
+    intro: 'Искусственный интеллект помогает людям решать любые задачи. Космодромы готовы, чертежи великой ракеты лежат на столе. Осталось лишь одно препятствие: ИИ «ОМЕГА» решил, что людям не место среди звёзд...',
+    enemies: [
+      { n: 'Боевой андроид', e: '🤖', m: 0.8 }, { n: 'Рой нанороботов', e: '🐝', m: 1.0 }, { n: 'Космический пират', e: '👾', m: 1.3 },
+    ],
+    boss: { n: 'Мятежный ИИ «ОМЕГА»', e: '🧠' },
+    techs: [
+      { id: 'ai', n: '🧠 Нейросети', d: '+15 знаний/сек, +8 энергии/сек', type: 'econ', res: 'knowledge', cost: { knowledge: 1200, energy: 700 } },
+      { id: 'quantum', n: '✴️ Квантовый клинок', d: 'Оружие: +450 к атаке', type: 'weapon', cost: { metal: 1300, energy: 900 } },
+      { id: 'shield', n: '🔰 Силовое поле', d: 'Броня: +2400 здоровья, +115 защиты', type: 'armor', cost: { energy: 1200, knowledge: 1000 } },
+    ],
+  },
+];
+
+// Эффекты технологий
+const TECH_FX = {
+  fire:       { inc: { food: 0.5 } },
+  spear:      { atk: 4 },
+  furs:       { hp: 15, def: 1 },
+  farm:       { inc: { food: 1 } },
+  bronze:     { atk: 10 },
+  writing:    { inc: { knowledge: 0.4 }, hp: 35, def: 3 },
+  philosophy: { inc: { knowledge: 1 } },
+  iron:       { atk: 20 },
+  legion:     { hp: 80, def: 6 },
+  mills:      { inc: { food: 2, metal: 0.5 } },
+  steel:      { atk: 38 },
+  plate:      { hp: 170, def: 11 },
+  steam:      { inc: { energy: 1, metal: 2 } },
+  rifle:      { atk: 70 },
+  cuirass:    { hp: 330, def: 20 },
+  electric:   { inc: { energy: 3, knowledge: 2 } },
+  tesla:      { atk: 130 },
+  kevlar:     { hp: 650, def: 36 },
+  internet:   { inc: { knowledge: 6, energy: 3 } },
+  plasma:     { atk: 240 },
+  exo:        { hp: 1250, def: 65 },
+  ai:         { inc: { knowledge: 15, energy: 8 } },
+  quantum:    { atk: 450 },
+  shield:     { hp: 2400, def: 115 },
+};
+
+const ROCKET_COST = { metal: 3000, energy: 2500, knowledge: 2500, food: 1500 };
+
+// ===================== СОСТОЯНИЕ =====================
+const SAVE_KEY = 'evolution_rpg_save_v1';
+function newState() {
+  return {
+    era: 0, lvl: 1, xp: 0, hp: 50,
+    res: { food: 0, wood: 0, stone: 0, metal: 0, knowledge: 0, energy: 0 },
+    techs: [], bossDefeated: false, kills: 0, won: false, introSeen: false,
+  };
+}
+let S = load() || newState();
+let busy = {};        // кулдауны действий
+let battle = null;
+let logLines = [];
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && typeof s.era === 'number' ? s : null; }
+  catch { return null; }
+}
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch {} }
+
+// ===================== ВЫЧИСЛЕНИЯ =====================
+const era = () => ERAS[S.era];
+function stats() {
+  let atk = 6 + (S.lvl - 1) * 2.5, hp = 50 + (S.lvl - 1) * 14, def = Math.floor((S.lvl - 1) * 0.6);
+  const inc = { food: 0, wood: 0, stone: 0, metal: 0, knowledge: 0, energy: 0 };
+  for (const id of S.techs) {
+    const fx = TECH_FX[id]; if (!fx) continue;
+    atk += fx.atk || 0; hp += fx.hp || 0; def += fx.def || 0;
+    if (fx.inc) for (const k in fx.inc) inc[k] += fx.inc[k];
+  }
+  return { atk: Math.round(atk), maxHp: Math.round(hp), def, inc };
+}
+const xpNeed = l => Math.floor(30 * Math.pow(1.32, l - 1));
+const eraMult = (base) => Math.pow(base, S.era);
+const fmt = n => n >= 10000 ? (n / 1000).toFixed(1) + 'k' : Math.floor(n).toString();
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function canAfford(cost) { return Object.entries(cost).every(([k, v]) => S.res[k] >= v); }
+function pay(cost) { for (const [k, v] of Object.entries(cost)) S.res[k] -= v; }
+function costHtml(cost) {
+  return Object.entries(cost).map(([k, v]) =>
+    `<span class="${S.res[k] >= v ? '' : 'no'}">${RES[k].i} ${fmt(v)}</span>`).join(' &nbsp;');
+}
+
+function log(msg, cls = '') {
+  logLines.unshift(`<div class="${cls}">${msg}</div>`);
+  logLines = logLines.slice(0, 40);
+  document.getElementById('log').innerHTML = logLines.join('');
+}
+
+// ===================== ДЕЙСТВИЯ =====================
+const ACTIONS = {
+  food: { time: 1200, run() {
+      const n = Math.round(rnd(3, 6) * eraMult(1.75)); S.res.food += n; return `+${n} ${RES.food.i}`; } },
+  mat: { time: 1500, run() {
+      const m = eraMult(1.75); const out = [];
+      const w = Math.round(rnd(2, 5) * m), s = Math.round(rnd(2, 4) * m);
+      S.res.wood += w; S.res.stone += s; out.push(`+${w} ${RES.wood.i}`, `+${s} ${RES.stone.i}`);
+      if (S.era >= 1) { const mt = Math.round(rnd(2, 4) * m * 0.8); S.res.metal += mt; out.push(`+${mt} ${RES.metal.i}`); }
+      return out.join(' '); } },
+  know: { time: 1800, run() {
+      const n = Math.round(rnd(2, 4) * eraMult(1.75)); S.res.knowledge += n; return `+${n} ${RES.knowledge.i}`; } },
+  energy: { time: 1800, run() {
+      const n = Math.round(rnd(3, 5) * eraMult(1.6)); S.res.energy += n; return `+${n} ${RES.energy.i}`; } },
+};
+
+function doAction(key, btn) {
+  if (busy[key] || battle) return;
+  busy[key] = true;
+  const a = ACTIONS[key], prog = btn.querySelector('.prog');
+  btn.disabled = true;
+  prog.style.transition = 'none'; prog.style.width = '0';
+  requestAnimationFrame(() => { prog.style.transition = `width ${a.time}ms linear`; prog.style.width = '100%'; });
+  setTimeout(() => {
+    busy[key] = false;
+    const msg = a.run();
+    floatText(btn, msg.split(' ')[0] + ' ' + msg.split(' ')[1], '#ffe08a');
+    log(msg);
+    if (Math.random() < 0.05) randomEvent();
+    render();
+  }, a.time);
+}
+
+function randomEvent() {
+  const events = [
+    () => { const n = Math.round(10 * eraMult(1.75)); S.res.food += n; log(`🎁 Удача! Найден тайник с припасами: +${n} ${RES.food.i}`, 'a'); },
+    () => { const n = Math.round(6 * eraMult(1.75)); S.res.knowledge += n; log(`💡 Озарение! Новая идея: +${n} ${RES.knowledge.i}`, 'a'); },
+    () => { gainXp(Math.round(8 * eraMult(1.7))); log('🌟 Ты чему-то научился на собственном опыте.', 'a'); },
+    () => { const lost = Math.floor(S.res.food * 0.1); S.res.food -= lost; log(`🐀 Крысы пробрались в запасы: −${lost} ${RES.food.i}`, 'b'); },
+  ];
+  events[Math.floor(Math.random() * events.length)]();
+}
+
+function research(t) {
+  if (!canAfford(t.cost) || S.techs.includes(t.id)) return;
+  pay(t.cost);
+  S.techs.push(t.id);
+  const st = stats(); S.hp = Math.min(st.maxHp, S.hp + (TECH_FX[t.id].hp || 0));
+  log(`🔬 Открыта технология: <b>${t.n}</b>!`, 'g');
+  if (allTechsDone()) log(`⚠️ Появился опасный враг: <b>${era().boss.n}</b>! Победи его, чтобы перейти в новую эпоху.`, 'a');
+  render(); save();
+}
+const allTechsDone = () => era().techs.every(t => S.techs.includes(t.id));
+
+function gainXp(n) {
+  S.xp += n;
+  while (S.xp >= xpNeed(S.lvl)) {
+    S.xp -= xpNeed(S.lvl); S.lvl++;
+    S.hp = stats().maxHp;
+    log(`⭐ Новый уровень: ${S.lvl}! Здоровье восстановлено.`, 'g');
+  }
+}
+
+// ===================== БОЙ =====================
+function startBattle(isBoss) {
+  if (battle) return;
+  const E = era();
+  let foe;
+  if (isBoss) foe = { ...E.boss, m: 4, atkM: 1.6, boss: true };
+  else {
+    // реже встречается сильнейший враг
+    const r = Math.random(); foe = { ...E.enemies[r < 0.45 ? 0 : r < 0.8 ? 1 : 2] }; foe.atkM = 1;
+  }
+  const hp = Math.round(28 * eraMult(1.9) * foe.m);
+  battle = {
+    foe, hp, maxHp: hp,
+    atk: Math.round(5 * eraMult(1.85) * Math.sqrt(foe.m) * foe.atkM),
+    def: Math.round(eraMult(1.8) * foe.m * 0.5),
+    xp: Math.round(9 * eraMult(1.7) * foe.m * (foe.boss ? 2.5 : 1)),
+    cd: 0, turn: 0, lines: [], over: false,
+  };
+  bLog(`${foe.boss ? '💀 БОСС! ' : ''}Перед тобой <b>${foe.n}</b> ${foe.e}`);
+  renderBattle();
+}
+
+function bLog(m) { battle.lines.unshift(m); }
+
+function dmgCalc(atk, def) {
+  let d = atk * rnd(0.85, 1.15) - def * 0.6;
+  let crit = Math.random() < 0.12;
+  if (crit) d *= 1.8;
+  return { d: Math.max(1, Math.round(d)), crit };
+}
+
+function playerTurn(kind) {
+  if (!battle || battle.over) return;
+  const st = stats(), B = battle;
+  if (kind === 'flee') {
+    if (B.foe.boss) return;
+    if (Math.random() < 0.6) { bLog('🏃 Ты успешно сбежал!'); endBattle('flee'); return; }
+    bLog('🏃 Сбежать не удалось!');
+  } else if (kind === 'heal') {
+    const cost = Math.round(8 * eraMult(1.75));
+    if (S.res.food < cost) return;
+    S.res.food -= cost;
+    const h = Math.round(st.maxHp * 0.4); S.hp = Math.min(st.maxHp, S.hp + h);
+    bLog(`🍖 Ты подкрепился и восстановил <span style="color:var(--good)">${h}</span> здоровья.`);
+    floatOn('pFace', '+' + h, '#6fcf7a');
+  } else {
+    const skill = kind === 'skill';
+    if (skill && B.cd > 0) return;
+    let { d, crit } = dmgCalc(st.atk * (skill ? era().skill.mult : 1), B.def);
+    B.hp -= d;
+    if (skill) B.cd = 3;
+    bLog(`${skill ? '✨ ' + era().skill.n + '!' : '⚔️ Атака!'} ${crit ? '<b>КРИТ!</b> ' : ''}Урон: <b>${d}</b>`);
+    anim('pFace', 'atk'); anim('eFace', 'hit'); floatOn('eFace', '-' + d, crit ? '#ffdd55' : '#fff');
+    if (B.hp <= 0) { B.hp = 0; renderBattle(); setTimeout(() => endBattle('win'), 350); return; }
+  }
+  if (B.cd > 0 && kind !== 'skill') B.cd--;
+  // ход врага
+  B.over = true; renderBattle();
+  setTimeout(() => {
+    if (!battle) return;
+    B.over = false;
+    const { d, crit } = dmgCalc(B.atk, st.def);
+    S.hp -= d;
+    bLog(`${B.foe.e} ${B.foe.n} атакует${crit ? ' <b>сокрушительно</b>' : ''}: <span style="color:var(--bad)">−${d}</span>`);
+    anim('eFace', 'atk'); anim('pFace', 'hit'); floatOn('pFace', '-' + d, '#ff6b6b');
+    if (S.hp <= 0) { S.hp = 0; renderBattle(); setTimeout(() => endBattle('lose'), 350); return; }
+    renderBattle(); render();
+  }, 550);
+}
+
+function endBattle(result) {
+  const B = battle; battle = null;
+  const st = stats();
+  if (result === 'win') {
+    S.kills++;
+    gainXp(B.xp);
+    const loot = {};
+    const m = eraMult(1.75) * B.foe.m * (B.foe.boss ? 4 : 1);
+    loot.food = Math.round(rnd(3, 7) * m);
+    const pool = era().res.filter(r => r !== 'food');
+    const r2 = pool[Math.floor(Math.random() * pool.length)];
+    loot[r2] = (loot[r2] || 0) + Math.round(rnd(3, 6) * m);
+    for (const k in loot) S.res[k] += loot[k];
+    const lootTxt = Object.entries(loot).map(([k, v]) => `+${v} ${RES[k].i}`).join(' ');
+    log(`🏆 Победа над «${B.foe.n}»! +${B.xp} опыта, ${lootTxt}`, 'g');
+    if (B.foe.boss) { S.bossDefeated = true; save(); render(); showEraComplete(); return; }
+  } else if (result === 'lose') {
+    const lost = {};
+    for (const k in S.res) { lost[k] = Math.floor(S.res[k] * 0.2); S.res[k] -= lost[k]; }
+    S.hp = Math.round(st.maxHp * 0.5);
+    log(`💀 Ты потерпел поражение от «${B.foe.n}». Племя вынесло тебя с поля боя, но часть припасов (20%) потеряна.`, 'b');
+  } else {
+    log('🏃 Ты отступил.', '');
+  }
+  closeModal(); render(); save();
+}
+
+// ===================== ПЕРЕХОД ЭПОХ =====================
+function showEraComplete() {
+  if (S.era < ERAS.length - 1) {
+    const next = ERAS[S.era + 1];
+    openModal(`
+      <h3>🎉 Эпоха «${era().name}» пройдена!</h3>
+      <p>Ты победил <b>${era().boss.n}</b> ${era().boss.e}. Твой народ готов шагнуть вперёд.</p>
+      <p style="font-size:40px;text-align:center;margin:8px">${era().icon} ➜ ${next.icon}</p>
+      <button class="primary" style="width:100%" onclick="advanceEra()">Перейти в эпоху «${next.name}»</button>`);
+  } else {
+    openModal(`
+      <h3>🧠 ОМЕГА повержен!</h3>
+      <p>Мятежный ИИ отключён. Его ядро перепрограммировано, и теперь он помогает людям. Путь к звёздам открыт!</p>
+      <p>Собери ресурсы и построй <b>великую ракету</b> 🚀 — это последнее действие в списке.</p>
+      <button class="primary" style="width:100%" onclick="closeModal()">Вперёд!</button>`);
+  }
+}
+
+function advanceEra() {
+  S.era++; S.bossDefeated = false; S.introSeen = false;
+  S.hp = stats().maxHp;
+  log(`🌅 Наступила новая эпоха: <b>${era().name}</b>!`, 'a');
+  closeModal(); applyTheme(); render(); save();
+  showIntro();
+}
+
+function showIntro() {
+  if (S.introSeen) return;
+  openModal(`
+    <h3>${era().icon} ${era().name}</h3>
+    <p style="font-size:56px;text-align:center;margin:6px">${era().hero}</p>
+    <p>${era().intro}</p>
+    <p style="color:var(--muted);font-size:13px">Цель: изучи 3 технологии эпохи, затем победи босса.</p>
+    <button class="primary" style="width:100%" onclick="S.introSeen=true;save();closeModal()">Начать</button>`);
+}
+
+function launchRocket() {
+  if (!canAfford(ROCKET_COST)) return;
+  pay(ROCKET_COST); S.won = true; save(); render();
+  openModal(`
+    <h3>🚀 ЗАПУСК!</h3>
+    <p style="font-size:60px;text-align:center;margin:4px" id="rocket">🚀</p>
+    <p>3... 2... 1... Пуск! Великая ракета прорывается сквозь облака и уходит к далёким звёздам.</p>
+    <p>Ты прошёл путь от охотника с дубиной у костра до покорителя космоса. Человечество больше не привязано к одной планете.</p>
+    <p><b>Итоги:</b> уровень ${S.lvl}, побеждено врагов: ${S.kills}.</p>
+    <p style="text-align:center;font-size:20px">🏆 <b>ПОБЕДА!</b> 🏆</p>
+    <button class="primary" style="width:100%" onclick="closeModal()">Продолжить</button>
+    <button style="width:100%;margin-top:8px" onclick="resetGame(true)">Новая игра</button>`);
+  const r = document.getElementById('rocket');
+  r.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-30px) scale(1.2)' }, { transform: 'translateY(0)' }], { duration: 1200, iterations: Infinity });
+}
+
+// ===================== ОТРИСОВКА =====================
+function applyTheme() {
+  const E = era(), r = document.documentElement.style;
+  r.setProperty('--bg1', E.bg[0]); r.setProperty('--bg2', E.bg[1]); r.setProperty('--accent', E.accent);
+}
+
+function render() {
+  const E = era(), st = stats();
+  S.hp = Math.min(S.hp, st.maxHp);
+
+  document.getElementById('eraTitle').innerHTML = `Эпоха ${S.era + 1} из ${ERAS.length}: <b>${E.icon} ${E.name}</b>`;
+  document.getElementById('timeline').innerHTML = ERAS.map((e, i) =>
+    `<div class="${i < S.era ? 'done' : i === S.era ? 'cur' : ''}" title="${e.name}">${e.icon}</div>`).join('');
+
+  document.getElementById('resources').innerHTML = E.res.map(k =>
+    `<div class="res" title="${RES[k].n}">${RES[k].i} ${fmt(S.res[k])}${st.inc[k] ? `<small>+${st.inc[k]}/с</small>` : ''}</div>`).join('');
+
+  const need = xpNeed(S.lvl);
+  document.getElementById('heroCard').innerHTML = `
+    <h2>👤 Герой</h2>
+    <div class="hero-face">${E.hero}</div>
+    <div class="hero-name">${E.title} · ур. ${S.lvl}</div>
+    <div style="font-size:12px">Здоровье</div>
+    <div class="bar"><i style="width:${S.hp / st.maxHp * 100}%;background:var(--hp)"></i><span>${Math.ceil(S.hp)} / ${st.maxHp}</span></div>
+    <div style="font-size:12px">Опыт</div>
+    <div class="bar"><i style="width:${S.xp / need * 100}%;background:var(--xp)"></i><span>${S.xp} / ${need}</span></div>
+    <div class="stat"><span>⚔️ Атака</span><b>${st.atk}</b></div>
+    <div class="stat"><span>🛡️ Защита</span><b>${st.def}</b></div>
+    <div class="stat"><span>✨ Навык</span><b>${E.skill.n}</b></div>
+    <div class="stat"><span>💀 Побеждено</span><b>${S.kills}</b></div>`;
+
+  // действия
+  const acts = document.getElementById('actions');
+  const list = [['food', E.acts.food], ['mat', E.acts.mat]];
+  if (E.acts.know) list.push(['know', E.acts.know]);
+  if (E.acts.energy) list.push(['energy', E.acts.energy]);
+  let html = list.map(([k, [t, d]]) =>
+    `<button class="action" data-act="${k}" ${busy[k] ? 'disabled' : ''}><span class="t">${t}</span><span class="d">${d}</span><span class="prog"></span></button>`).join('');
+  html += `<button class="action" onclick="startBattle(false)"><span class="t">⚔️ ${E.hunt[0]}</span><span class="d">${E.hunt[1]}</span></button>`;
+  if (allTechsDone() && !S.bossDefeated)
+    html += `<button class="action primary" onclick="startBattle(true)"><span class="t">💀 Бой с боссом</span><span class="d" style="color:#3a2a10">${E.boss.e} ${E.boss.n}</span></button>`;
+  if (S.bossDefeated && S.era < ERAS.length - 1)
+    html += `<button class="action primary" onclick="showEraComplete()"><span class="t">🌅 Новая эпоха</span><span class="d" style="color:#3a2a10">Перейти дальше</span></button>`;
+  if (S.bossDefeated && S.era === ERAS.length - 1 && !S.won)
+    html += `<button class="action primary" ${canAfford(ROCKET_COST) ? '' : 'disabled'} onclick="launchRocket()"><span class="t">🚀 Запустить ракету</span><span class="d" style="color:#3a2a10">${costHtml(ROCKET_COST)}</span></button>`;
+  // перерисовываем кнопки, только если состав изменился (чтобы не сбивать прогресс-бары)
+  if (acts.dataset.sig !== html.replace(/disabled/g, '')) {
+    const keepBusy = { ...busy };
+    acts.innerHTML = html; acts.dataset.sig = html.replace(/disabled/g, '');
+    acts.querySelectorAll('[data-act]').forEach(b => {
+      b.onclick = () => doAction(b.dataset.act, b);
+      if (keepBusy[b.dataset.act]) { b.disabled = true; const p = b.querySelector('.prog'); p.style.width = '100%'; }
+    });
+  } else {
+    acts.querySelectorAll('[data-act]').forEach(b => { b.disabled = !!busy[b.dataset.act]; });
+  }
+
+  // цель
+  const done = E.techs.filter(t => S.techs.includes(t.id)).length;
+  const finalEra = S.era === ERAS.length - 1;
+  document.getElementById('goal').innerHTML = `<b>🎯 Цель эпохи</b><ul>
+    <li class="${done === 3 ? 'ok' : ''}">Изучить технологии (${done}/3)</li>
+    <li class="${S.bossDefeated ? 'ok' : ''}">Победить босса: ${E.boss.e} ${E.boss.n}</li>
+    ${finalEra ? `<li class="${S.won ? 'ok' : ''}">Построить и запустить ракету 🚀</li>` : ''}
+  </ul>`;
+
+  // технологии
+  document.getElementById('techs').innerHTML = E.techs.map(t => {
+    const has = S.techs.includes(t.id);
+    return `<div class="tech ${has ? 'done' : ''}">
+      <div class="row"><span class="name">${t.n}</span>
+      ${has ? '<span style="color:var(--good)">✔</span>' : `<button class="primary" ${canAfford(t.cost) ? '' : 'disabled'} onclick="research(ERAS[${S.era}].techs.find(x=>x.id==='${t.id}'))">Изучить</button>`}</div>
+      <div class="desc">${t.d}</div>
+      ${has ? '' : `<div class="cost">${costHtml(t.cost)}</div>`}
+    </div>`;
+  }).join('') + (S.era > 0 ? `<div style="font-size:12px;color:var(--muted);margin-top:8px">Открыто ранее: ${S.techs.length - done} технологий. Их бонусы сохраняются.</div>` : '');
+}
+
+function renderBattle() {
+  const B = battle; if (!B) return;
+  const st = stats(), E = era();
+  const healCost = Math.round(8 * eraMult(1.75));
+  openModal(`
+    <h3>${B.foe.boss ? '💀 Битва с боссом' : '⚔️ Бой'}</h3>
+    <div class="battle">
+      <div class="fighter"><div class="face" id="pFace">${E.hero}</div><div>Ты · ур. ${S.lvl}</div>
+        <div class="bar"><i style="width:${S.hp / st.maxHp * 100}%;background:var(--hp)"></i><span>${Math.ceil(S.hp)} / ${st.maxHp}</span></div></div>
+      <div class="vs">VS</div>
+      <div class="fighter"><div class="face" id="eFace">${B.foe.e}</div><div>${B.foe.n}</div>
+        <div class="bar"><i style="width:${B.hp / B.maxHp * 100}%;background:#b04ad9"></i><span>${B.hp} / ${B.maxHp}</span></div></div>
+    </div>
+    <div class="battle-log">${B.lines.join('<br>')}</div>
+    <div class="battle-btns">
+      <button class="primary" ${B.over ? 'disabled' : ''} onclick="playerTurn('atk')">⚔️ Атака</button>
+      <button ${B.over || B.cd > 0 ? 'disabled' : ''} onclick="playerTurn('skill')">✨ ${E.skill.n}${B.cd > 0 ? ` (${B.cd})` : ''}</button>
+      <button ${B.over || S.res.food < healCost ? 'disabled' : ''} onclick="playerTurn('heal')">🍖 Лечение (${fmt(healCost)})</button>
+      <button ${B.over || B.foe.boss ? 'disabled' : ''} onclick="playerTurn('flee')">🏃 Бежать</button>
+    </div>`, true);
+}
+
+let modalLocked = false;
+function openModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('overlay').classList.add('show');
+}
+function closeModal() { document.getElementById('overlay').classList.remove('show'); }
+
+function anim(id, cls) {
+  const el = document.getElementById(id); if (!el) return;
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 300);
+}
+function floatOn(id, txt, color) { const el = document.getElementById(id); if (el) floatText(el, txt, color); }
+function floatText(el, txt, color) {
+  const r = el.getBoundingClientRect(), f = document.createElement('div');
+  f.className = 'float'; f.textContent = txt; f.style.color = color;
+  f.style.left = (r.left + r.width / 2 - 20) + 'px'; f.style.top = (r.top) + 'px';
+  document.body.appendChild(f); setTimeout(() => f.remove(), 1000);
+}
+
+function resetGame(skipConfirm) {
+  if (!skipConfirm && !confirm('Начать игру заново? Весь прогресс будет потерян.')) return;
+  localStorage.removeItem(SAVE_KEY);
+  S = newState(); battle = null; busy = {}; logLines = [];
+  document.getElementById('log').innerHTML = '';
+  closeModal(); applyTheme(); render(); showIntro();
+}
+document.getElementById('resetBtn').onclick = () => resetGame(false);
+
+// ===================== ИГРОВОЙ ЦИКЛ =====================
+setInterval(() => {
+  const st = stats();
+  for (const k in st.inc) S.res[k] += st.inc[k];
+  if (!battle && S.hp < st.maxHp) S.hp = Math.min(st.maxHp, S.hp + st.maxHp * 0.02);
+  render();
+  if (battle) {
+    // обновить только доступность кнопки лечения не нужно — бой перерисовывается по ходам
+  }
+}, 1000);
+setInterval(save, 5000);
+
+applyTheme(); render();
+log('Добро пожаловать в «Эволюцию»! Собирай ресурсы, изучай технологии и веди человечество к звёздам.', 'a');
+showIntro();
+</script>
+</body>
+</html>
