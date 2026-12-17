@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Эволюция: от пещеры до звёзд</title>
+<meta name="claude:search" content="Браузерная RPG про эволюцию человечества: игрок проходит восемь эпох от каменного века до эры искусственного интеллекта и запуска ракеты. Нужно собирать ресурсы, изучать технологии, сражаться в пошаговых боях и побеждать боссов эпох. Тёмный интерфейс с эмодзи-персонажами, цвет фона меняется с каждой эпохой. Похоже на idle-игру и цивилизационную стратегию.">
 <style>
   :root {
     --bg1: #3b2a1a; --bg2: #1a120b; --accent: #e0a458;
@@ -697,7 +698,11 @@ function floatText(el, txt, color) {
 }
 
 function resetGame(skipConfirm) {
-  if (!skipConfirm && !confirm('Начать игру заново? Весь прогресс будет потерян.')) return;
+  if (!skipConfirm) {
+    openModal(`<h3>Начать заново?</h3><p>Весь прогресс будет потерян.</p>
+      <div class="battle-btns"><button class="danger" onclick="resetGame(true)">Да, сбросить</button><button onclick="closeModal()">Отмена</button></div>`);
+    return;
+  }
   localStorage.removeItem(SAVE_KEY);
   S = newState(); battle = null; busy = {}; logLines = [];
   document.getElementById('log').innerHTML = '';
@@ -717,6 +722,8 @@ setInterval(() => {
 }, 1000);
 setInterval(save, 5000);
 
+window.claude?.hot?.snapshot?.(() => S);
+if (window.claude?.hot?.data?.era !== undefined) S = window.claude.hot.data;
 applyTheme(); render();
 log('Добро пожаловать в «Эволюцию»! Собирай ресурсы, изучай технологии и веди человечество к звёздам.', 'a');
 showIntro();
