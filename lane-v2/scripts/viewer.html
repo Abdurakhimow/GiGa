@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Model viewer</title>
+<style>html,body{margin:0;height:100%;background:#0a1222}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const file = q.get('m') || 'open-truck.glb';
+const cam = (q.get('cam') || '-14,4,-18').split(',').map(Number);
+const tgt = (q.get('t') || '0,1.8,0').split(',').map(Number);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x26324a);
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const c = new THREE.PerspectiveCamera(+(q.get('fov')||35), innerWidth/innerHeight, 0.1, 500); c.position.set(...cam); c.lookAt(...tgt);
+s.add(new THREE.HemisphereLight(0xbfd4ff, 0x202020, 0.6)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(-8, 12, -6); s.add(d);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(200,200), new THREE.MeshStandardMaterial({color:0x30353d, roughness:.9})); g.rotation.x=-Math.PI/2; s.add(g);
+new GLTFLoader().load('/public/models/' + file, (gltf) => { s.add(gltf.scene); r.render(s, c); window.__ready = true; });
+</script></body></html>
