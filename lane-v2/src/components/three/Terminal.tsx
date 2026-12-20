@@ -1,6 +1,6 @@
 "use client";
-// Scene 05: a modern vehicle terminal — warehouse with loading docks, yard of parked cars, light masts.
-// Illustrative visualisation (not a depiction of a specific company facility).
+// Scene 05: a modern vehicle terminal in daylight: warehouse with loading docks, yard of parked cars, light masts.
+// Illustrative visualisation (not a depiction of a specific company facility), so it carries no branding.
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -8,7 +8,6 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { frame } from "./frame";
 import { skyState } from "./Sky";
 import { InstancedCars, type CarPlacement, type CarKind } from "./InstancedCars";
-import { asset } from "@/lib/config";
 import { useSite } from "@/lib/store";
 
 const BUILDING = { x0: -46, x1: 46, z0: 17, z1: 48, h: 13 };
@@ -23,7 +22,7 @@ const MASTS: [number, number][] = [
 const COLORS = ["#f2f4f7", "#16181c", "#9aa3ad", "#7d1820", "#2b5fd9", "#3b4048", "#d9cfbf", "#c7ccd3", "#0f2a4d"];
 
 const padFrag = /* glsl */ `
-uniform float uVis, uFogDensity; uniform vec3 uFogColor; uniform vec2 uMasts[6];
+uniform float uVis, uFogDensity; uniform vec3 uFogColor;
 varying vec3 vWorld;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
@@ -31,10 +30,10 @@ float noise(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
 float band(float x, float c, float w){ float aa = fwidth(x)*1.2; return 1.0 - smoothstep(w*0.5, w*0.5+aa, abs(x-c)); }
 void main(){
   vec2 p = vWorld.xz;
-  vec3 base = vec3(0.075, 0.08, 0.088) * (0.85 + noise(p * 1.7) * 0.15 + noise(p * 0.08) * 0.12);
+  vec3 base = vec3(0.4, 0.41, 0.42) * (0.88 + noise(p * 1.7) * 0.08 + noise(p * 0.08) * 0.1);
   // expansion joints (concrete slabs)
   vec2 j = abs(fract(p / 6.0) - 0.5);
-  base *= 1.0 - (step(0.49, j.x) + step(0.49, j.y)) * 0.25;
+  base *= 1.0 - (step(0.493, j.x) + step(0.493, j.y)) * 0.22;
   // parking bays: lines every 3.2 m in the yard areas
   float yardR = step(16.0, p.x) * step(p.x, 62.0) * step(-46.0, p.y) * step(p.y, 12.0);
   float yardL = step(-62.0, p.x) * step(p.x, -16.0) * step(-46.0, p.y) * step(p.y, 12.0);
@@ -46,12 +45,11 @@ void main(){
   lines += dock * (band(p.x, -4.8, 0.14) + band(p.x, 4.8, 0.14) + band(p.x, -14.4, 0.14) + band(p.x, 14.4, 0.14));
   // yellow drive aisle edge
   float aisle = band(p.y, -1.5, 0.18) * step(abs(p.x), 60.0);
-  float light = 0.28;
-  for (int i = 0; i < 6; i++) { vec2 d = p - uMasts[i]; light += exp(-dot(d,d) / 360.0) * 1.5; }
-  light += exp(-pow(max(p.y - 10.0, 0.0) - 4.0, 2.0) / 30.0) * step(p.y, 18.0) * step(abs(p.x), 46.0) * 1.2; // dock canopy
-  vec3 col = base * light;
-  col = mix(col, vec3(0.75) * light, clamp(lines, 0.0, 1.0) * 0.7);
-  col = mix(col, vec3(0.8, 0.6, 0.15) * light, aisle * 0.8);
+  // shade under the dock canopy
+  float shade = 1.0 - 0.35 * smoothstep(12.0, 14.0, p.y) * step(p.y, 17.0) * step(abs(p.x), 23.0);
+  vec3 col = base * shade;
+  col = mix(col, vec3(0.86), clamp(lines, 0.0, 1.0) * 0.85);
+  col = mix(col, vec3(0.82, 0.56, 0.1), aisle * 0.9);
   float edge = smoothstep(80.0, 70.0, max(abs(p.x), abs(p.y + 10.0)));
   float dist = length(vWorld - cameraPosition);
   float f = 1.0 - exp(-pow(uFogDensity * dist, 2.0));
@@ -73,7 +71,6 @@ function Pad() {
           uVis: { value: 0 },
           uFogDensity: { value: 0.006 },
           uFogColor: { value: new THREE.Color() },
-          uMasts: { value: MASTS.map(([x, z]) => new THREE.Vector2(x, z)) },
         },
       }),
     [],
@@ -88,26 +85,6 @@ function Pad() {
       <planeGeometry args={[170, 150]} />
     </mesh>
   );
-}
-
-let logoTex: THREE.Texture | null = null;
-function facadeLogo() {
-  if (logoTex) return logoTex;
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 200;
-  const g = c.getContext("2d")!;
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const img = new Image();
-  img.onload = () => {
-    g.clearRect(0, 0, c.width, c.height);
-    g.drawImage(img, 0, 0, 1024, (1024 * 300) / 1545);
-    tex.needsUpdate = true;
-  };
-  img.src = asset("/brand/veron-logo.svg");
-  logoTex = tex;
-  return tex;
 }
 
 function Building() {
@@ -143,7 +120,7 @@ function Building() {
     }
     const doors = mergeGeometries(doorList);
     const doorLights = mergeGeometries(lightList);
-    const strip = new THREE.BoxGeometry(w, 0.1, 0.08);
+    const strip = new THREE.BoxGeometry(w, 0.5, 0.08);
     strip.translate((x0 + x1) / 2, h - 0.6, z0 - 0.56);
     // office glazing band (lit interior) between the fins
     const glazing = new THREE.BoxGeometry(w - 2, 1.5, 0.06);
@@ -175,16 +152,15 @@ function Building() {
 
   const mats = useMemo(
     () => ({
-      shell: new THREE.MeshStandardMaterial({ color: "#2b3340", metalness: 0.45, roughness: 0.55 }),
-      fin: new THREE.MeshStandardMaterial({ color: "#3c4553", metalness: 0.65, roughness: 0.35 }),
-      glass: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.42, 0.62), toneMapped: false }),
-      door: new THREE.MeshStandardMaterial({ color: "#0b0d11", metalness: 0.3, roughness: 0.7 }),
-      warm: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 1.3), toneMapped: false }),
-      cobalt: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 0.6, 2.0), toneMapped: false }),
-      canopy: new THREE.MeshStandardMaterial({ color: "#252b33", metalness: 0.6, roughness: 0.4 }),
-      mast: new THREE.MeshStandardMaterial({ color: "#3a4049", metalness: 0.7, roughness: 0.4 }),
-      head: new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.8, 2.5), toneMapped: false }),
-      logo: new THREE.MeshBasicMaterial({ map: facadeLogo(), transparent: true, toneMapped: false, color: new THREE.Color(1.4, 1.4, 1.4) }),
+      shell: new THREE.MeshStandardMaterial({ color: "#c9ced4", metalness: 0.25, roughness: 0.62 }),
+      fin: new THREE.MeshStandardMaterial({ color: "#a3aab3", metalness: 0.45, roughness: 0.45 }),
+      glass: new THREE.MeshStandardMaterial({ color: "#3a4655", metalness: 0.6, roughness: 0.15 }),
+      door: new THREE.MeshStandardMaterial({ color: "#59616b", metalness: 0.35, roughness: 0.6 }),
+      warm: new THREE.MeshStandardMaterial({ color: "#2c3239", metalness: 0.3, roughness: 0.6 }),
+      band: new THREE.MeshStandardMaterial({ color: "#4b535d", metalness: 0.4, roughness: 0.5 }),
+      canopy: new THREE.MeshStandardMaterial({ color: "#7b838d", metalness: 0.5, roughness: 0.45 }),
+      mast: new THREE.MeshStandardMaterial({ color: "#9aa1a9", metalness: 0.6, roughness: 0.42 }),
+      head: new THREE.MeshStandardMaterial({ color: "#5b626b", metalness: 0.4, roughness: 0.5 }),
     }),
     [],
   );
@@ -195,14 +171,11 @@ function Building() {
       <mesh geometry={fins} material={mats.fin} />
       <mesh geometry={doors} material={mats.door} />
       <mesh geometry={doorLights} material={mats.warm} />
-      <mesh geometry={strip} material={mats.cobalt} />
+      <mesh geometry={strip} material={mats.band} />
       <mesh geometry={glazing} material={mats.glass} />
       <mesh geometry={canopy} material={mats.canopy} />
       <mesh geometry={masts} material={mats.mast} />
       <mesh geometry={mastHeads} material={mats.head} />
-      <mesh position={[10, 9.4, BUILDING.z0 - 0.62]} rotation-y={Math.PI} material={mats.logo}>
-        <planeGeometry args={[22, 4.27]} />
-      </mesh>
     </group>
   );
 }

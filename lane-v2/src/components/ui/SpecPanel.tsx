@@ -1,9 +1,16 @@
 "use client";
-// Vehicle specifications in a floating technical panel. Values flagged "placeholder" are labelled in the UI.
+// Vehicle specification table. Values flagged "placeholder" carry a TBC tag until Veron confirms them.
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { VEHICLES, type VehicleId, type Spec } from "@/lib/content";
+import { useSite } from "@/lib/store";
 import { Counter } from "./Counter";
+
+export const Tbc = () => (
+  <span className="ph" title="Placeholder, to be confirmed by Veron">
+    TBC
+  </span>
+);
 
 function SpecValue({ s }: { s: Spec }) {
   if (s.count != null) {
@@ -16,7 +23,7 @@ function SpecValue({ s }: { s: Spec }) {
         ) : (
           <Counter value={s.count} />
         )}{" "}
-        <span className="text-mut">{s.unit}</span>
+        {s.unit}
       </span>
     );
   }
@@ -29,13 +36,11 @@ export function SpecRows({ vehicle, compact = false, dense = false }: { vehicle:
   return (
     <dl className="flex flex-col">
       {rows.map((s) => (
-        <div key={s.label} className={`flex items-baseline justify-between gap-6 border-t border-line first:border-t-0 ${dense ? "py-2" : "py-3"}`}>
-          <dt className="label-dim flex items-center gap-2">
-            {s.label}
-            {s.src === "placeholder" && <span className="ph" title="Placeholder — to be confirmed by Veron">tbc</span>}
-          </dt>
-          <dd className={`text-right font-semibold tracking-[-0.01em] ${dense ? "text-[13.5px]" : "text-[15px]"}`}>
+        <div key={s.label} className={`flex items-baseline justify-between gap-5 border-t border-line ${dense ? "py-2" : "py-2.5"}`}>
+          <dt className="shrink-0 text-[13.5px] text-mut">{s.label}</dt>
+          <dd className="meta flex flex-wrap items-baseline justify-end gap-x-2 text-right text-[13px] text-ink">
             <SpecValue s={s} />
+            {s.src === "placeholder" && <Tbc />}
           </dd>
         </div>
       ))}
@@ -43,36 +48,29 @@ export function SpecRows({ vehicle, compact = false, dense = false }: { vehicle:
   );
 }
 
-/** Large capacity readout + category, animates whenever the vehicle changes. */
+/** Capacity readout + category; the figure re-counts whenever the vehicle changes. */
 export function SpecHeader({ vehicle, size = "lg" }: { vehicle: VehicleId; size?: "lg" | "sm" }) {
   const v = VEHICLES[vehicle];
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!ref.current) return;
-    gsap.fromTo(ref.current.children, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.06, ease: "expo.out" });
+    if (!ref.current || useSite.getState().reducedMotion) return;
+    gsap.fromTo(ref.current, { opacity: 0.35 }, { opacity: 1, duration: 0.6, ease: "power2.out" });
   }, [vehicle]);
   return (
-    <div ref={ref} className="flex items-end justify-between gap-6">
-      <div>
-        <div className="label mb-2">
-          {v.code} · {v.category}
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className={`${size === "sm" ? "text-[46px]" : "text-[64px]"} font-semibold leading-[0.9] tracking-[-0.05em] num`}>
-            {v.capacity.countFrom != null ? (
-              <>
-                <Counter value={v.capacity.countFrom} />–<Counter value={v.capacity.count!} />
-              </>
-            ) : (
-              <>
-                <span className={`${size === "sm" ? "text-[20px]" : "text-[28px]"} align-top text-mut tracking-[-0.02em] mr-1`}>up to</span>
-                <Counter value={v.capacity.count!} />
-              </>
-            )}
-          </span>
-          <span className="text-mut text-lg">cars</span>
-        </div>
-        <div className="label-dim mt-2">Cargo capacity per truck</div>
+    <div ref={ref}>
+      <div className="label">{v.category}</div>
+      <div className="mt-2 flex items-baseline gap-2">
+        {v.capacity.countFrom == null && <span className="text-[15px] text-mut">up to</span>}
+        <span className={`${size === "sm" ? "text-[40px]" : "text-[56px]"} font-bold leading-[0.9] tracking-[-0.03em] num`}>
+          {v.capacity.countFrom != null ? (
+            <>
+              <Counter value={v.capacity.countFrom} />–<Counter value={v.capacity.count!} />
+            </>
+          ) : (
+            <Counter value={v.capacity.count!} />
+          )}
+        </span>
+        <span className="text-[17px] text-mut">cars per load</span>
       </div>
     </div>
   );

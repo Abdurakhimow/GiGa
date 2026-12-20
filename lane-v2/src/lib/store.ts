@@ -20,6 +20,8 @@ interface SiteState {
   quoteOpen: boolean;
   quoteMode: VehicleId;
   quality: Quality;
+  /** The 3D scene is currently at night (network map): the overlay switches to light-on-dark. */
+  sceneDark: boolean;
   reducedMotion: boolean;
   isMobile: boolean;
   setVehicle: (v: VehicleId) => void;
@@ -31,6 +33,7 @@ interface SiteState {
   openQuote: (mode?: VehicleId) => void;
   closeQuote: () => void;
   setQuality: (q: Quality) => void;
+  setSceneDark: (v: boolean) => void;
   setEnv: (e: { reducedMotion: boolean; isMobile: boolean }) => void;
 }
 
@@ -44,6 +47,7 @@ export const useSite = create<SiteState>((set, get) => ({
   quoteOpen: false,
   quoteMode: "open",
   quality: "high",
+  sceneDark: false,
   reducedMotion: false,
   isMobile: false,
   setVehicle: (v) => {
@@ -59,6 +63,7 @@ export const useSite = create<SiteState>((set, get) => ({
   openQuote: (mode) => set({ quoteOpen: true, quoteMode: mode ?? get().vehicle }),
   closeQuote: () => set({ quoteOpen: false }),
   setQuality: (q) => set({ quality: q }),
+  setSceneDark: (v) => get().sceneDark !== v && set({ sceneDark: v }),
   setEnv: (e) => set({ ...e, quality: e.isMobile ? "low" : get().quality }),
 }));
 
@@ -77,7 +82,4 @@ export const runtime = {
   overtake: { active: false, p: 1, from: "open" as VehicleId, to: "open" as VehicleId, lane: -3.6 },
   /** Hovered truck in the convoy scene (null = none). */
   hover: null as VehicleId | null,
-  /** Live telemetry for the HUD (written by the director). */
-  speedMph: 0,
-  miles: 0,
 };

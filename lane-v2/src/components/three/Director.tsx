@@ -79,8 +79,6 @@ export function Director() {
     const accel = targetSpeed > frame.speed ? 0.55 : 0.9;
     frame.speed = damp(frame.speed, targetSpeed, accel, dt);
     frame.offset += frame.speed * dt;
-    runtime.speedMph = frame.speed * 2.23694;
-    runtime.miles += (frame.speed * dt) / 1609.34;
 
     frame.intro = easeInOutCubic(clamp01(runtime.intro));
 

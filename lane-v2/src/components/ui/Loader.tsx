@@ -1,5 +1,5 @@
 "use client";
-// Pre-loader: dark screen with load progress; fades out once the 3D scene has rendered, then the intro starts.
+// Pre-loader: page-coloured screen with load progress; fades out once the 3D scene has rendered, then the intro starts.
 import { useProgress } from "@react-three/drei";
 import { useEffect, useState } from "react";
 import gsap from "gsap";
@@ -44,14 +44,13 @@ export function Loader() {
       style={{ opacity: ready ? 0 : 1, transitionTimingFunction: "cubic-bezier(.7,0,.3,1)" }}
       aria-hidden={ready}
     >
-      <div className="flex w-[min(320px,70vw)] flex-col items-center gap-6">
-        <Logo className="h-8 w-auto opacity-90" />
-        <div className="h-px w-full overflow-hidden bg-line">
-          <div className="h-full bg-cobalt transition-[width] duration-500" style={{ width: `${shown}%` }} />
-        </div>
-        <div className="flex w-full justify-between">
-          <span className="label-dim">Preparing the fleet</span>
-          <span className="label num">{String(shown).padStart(3, "0")}%</span>
+      <div className="flex w-[min(280px,70vw)] flex-col gap-5">
+        <Logo className="h-7 w-auto self-start" />
+        <div className="flex items-center gap-4">
+          <div className="h-px flex-1 bg-line">
+            <div className="h-px bg-ink transition-[width] duration-500" style={{ width: `${shown}%` }} />
+          </div>
+          <span className="meta w-10 text-right text-dim">{shown}%</span>
         </div>
       </div>
     </div>

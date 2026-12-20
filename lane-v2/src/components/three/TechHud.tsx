@@ -1,6 +1,6 @@
 "use client";
-// Scene 06 (technology) + scene 03 (selection): ground rings, corner brackets, scan sweep, projected route
-// and 3D-anchored telemetry labels around the trucks.
+// Scene 06 (technology) + scene 03 (selection): ground ring, corner brackets, projected route and
+// 3D-anchored notes on what is recorded along a shipment. Flat cobalt linework over the daylight scene.
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
@@ -11,48 +11,39 @@ import { useHtmlPortal } from "./useHtmlPortal";
 import { runtime, useSite } from "@/lib/store";
 
 const ringFrag = /* glsl */ `
-uniform float uTime, uVis, uDash; uniform vec3 uColor;
+uniform float uVis, uDash; uniform vec3 uColor;
 varying vec2 vUv;
 void main(){
   vec2 p = vUv - 0.5;
   float a = atan(p.y, p.x) / 6.28318 + 0.5;
-  float dash = step(0.5, fract(a * uDash - uTime * 0.05));
-  float sweep = pow(fract(a - uTime * 0.12), 6.0);
-  float alpha = (0.35 + dash * 0.4 + sweep * 0.8) * uVis;
-  gl_FragColor = vec4(uColor * (1.0 + sweep * 2.0), alpha);
+  float dash = step(0.5, fract(a * uDash));
+  gl_FragColor = vec4(uColor, (0.25 + dash * 0.6) * uVis);
+  #include <colorspace_fragment>
 }`;
 const passVert = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 
 const pathFrag = /* glsl */ `
-uniform float uTime, uVis, uOffset; varying vec2 vUv;
+uniform float uVis, uOffset; uniform vec3 uColor; varying vec2 vUv;
 void main(){
   float across = abs(vUv.x - 0.5) * 2.0;
   float along = vUv.y;                       // 0 at the truck, 1 far ahead
   float chev = fract(along * 26.0 + uOffset * 0.08 - abs(vUv.x - 0.5) * 1.6);
-  float c = smoothstep(0.0, 0.08, chev) * (1.0 - smoothstep(0.18, 0.26, chev));
-  float edge = smoothstep(0.82, 0.95, across) * (1.0 - smoothstep(0.95, 1.0, across));
+  float c = smoothstep(0.0, 0.06, chev) * (1.0 - smoothstep(0.14, 0.2, chev));
+  float edge = smoothstep(0.86, 0.93, across) * (1.0 - smoothstep(0.96, 1.0, across));
   float fade = smoothstep(0.0, 0.05, along) * (1.0 - smoothstep(0.55, 1.0, along));
-  float a = (c * 0.6 + edge * 0.8 + 0.06) * fade * uVis;
-  gl_FragColor = vec4(vec3(0.2, 0.5, 1.6) * (1.0 + c), a);
+  gl_FragColor = vec4(uColor, (c * 0.55 + edge * 0.7) * fade * uVis);
+  #include <colorspace_fragment>
 }`;
 
-const scanFrag = /* glsl */ `
-uniform float uVis; varying vec2 vUv;
-void main(){
-  float band = smoothstep(0.0, 0.18, vUv.x) * (1.0 - smoothstep(0.82, 1.0, vUv.x)) * 0.55;
-  float lines = 0.6 + 0.4 * step(0.5, fract(vUv.y * 40.0));
-  float a = band * lines * uVis * smoothstep(0.0, 0.2, vUv.y) * (1.0 - smoothstep(0.85, 1.0, vUv.y));
-  gl_FragColor = vec4(vec3(0.3, 0.65, 1.8) * a, a);
-}`;
+const COBALT = new THREE.Color("#1e6bff");
 
-function additive(fragmentShader: string, uniforms: Record<string, { value: unknown }>) {
+function overlay(fragmentShader: string, uniforms: Record<string, { value: unknown }>) {
   return new THREE.ShaderMaterial({
     vertexShader: passVert,
     fragmentShader,
     uniforms,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     toneMapped: false,
   });
@@ -90,41 +81,34 @@ export function TechHud() {
   const root = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
   const brackets = useRef<THREE.Mesh>(null);
-  const scan = useRef<THREE.Mesh>(null);
   const path = useRef<THREE.Mesh>(null);
   const select = useRef<THREE.Mesh>(null);
   const labelRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const speedRef = useRef<HTMLSpanElement>(null);
   const labelGroup = useRef<THREE.Group>(null);
 
   const mats = useMemo(
     () => ({
-      ring: additive(ringFrag, { uTime: { value: 0 }, uVis: { value: 0 }, uDash: { value: 64 }, uColor: { value: new THREE.Color(0.2, 0.5, 1.6) } }),
-      select: additive(ringFrag, { uTime: { value: 0 }, uVis: { value: 0 }, uDash: { value: 48 }, uColor: { value: new THREE.Color(0.28, 0.62, 1.9) } }),
-      path: additive(pathFrag, { uTime: { value: 0 }, uVis: { value: 0 }, uOffset: { value: 0 } }),
-      scan: additive(scanFrag, { uVis: { value: 0 } }),
-      bracket: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 0.9, 2.4), toneMapped: false, transparent: true }),
+      ring: overlay(ringFrag, { uVis: { value: 0 }, uDash: { value: 64 }, uColor: { value: COBALT } }),
+      select: overlay(ringFrag, { uVis: { value: 0 }, uDash: { value: 48 }, uColor: { value: COBALT } }),
+      path: overlay(pathFrag, { uVis: { value: 0 }, uOffset: { value: 0 }, uColor: { value: COBALT } }),
+      bracket: new THREE.MeshBasicMaterial({ color: COBALT, transparent: true, toneMapped: false }),
     }),
     [],
   );
   const geos = useMemo(() => {
-    const ring = new THREE.RingGeometry(13.55, 13.9, 160, 1);
+    const ring = new THREE.RingGeometry(13.7, 13.85, 160, 1);
     ring.rotateX(-Math.PI / 2);
-    const sel = new THREE.RingGeometry(13.6, 14.0, 160, 1);
+    const sel = new THREE.RingGeometry(13.7, 13.9, 160, 1);
     sel.rotateX(-Math.PI / 2);
     const p = new THREE.PlaneGeometry(3.2, 140);
     p.rotateX(-Math.PI / 2);
     p.translate(0, 0.06, -70 - 12);
     // uv.y: 0 near the truck, 1 far ahead (plane uv.y increases toward -Z after rotation)
-    // vertical light sheet across the truck, swept along its length
-    const scanG = new THREE.PlaneGeometry(4.6, 5.2);
-    scanG.translate(0, 2.6, 0);
-    return { ring, sel, path: p, scan: scanG, brackets: bracketGeometry() };
+    return { ring, sel, path: p, brackets: bracketGeometry() };
   }, []);
 
   useFrame(() => {
     const w = frame.params.hud;
-    const t = frame.time;
     const visible = w > 0.01;
     if (root.current) root.current.visible = visible || frame.weights[2] > 0.01;
     const fx = frame.focus.x;
@@ -135,20 +119,13 @@ export function TechHud() {
     if (ring.current) {
       ring.current.visible = visible;
       ring.current.position.set(pt.x, 0.05, pt.z + 0.2);
-      mats.ring.uniforms.uTime.value = t;
       mats.ring.uniforms.uVis.value = w;
     }
     if (brackets.current) {
       brackets.current.visible = visible;
       brackets.current.position.set(pt.x, 0, pt.z);
       brackets.current.rotation.y = pt.yaw;
-      mats.bracket.opacity = w * (0.75 + 0.25 * Math.sin(t * 3));
-    }
-    if (scan.current) {
-      scan.current.visible = visible;
-      const k = (t * 0.35) % 1;
-      scan.current.position.set(pt.x, 0, pt.z - 12.4 + k * 25.2);
-      mats.scan.uniforms.uVis.value = w * Math.sin(k * Math.PI);
+      mats.bracket.opacity = w;
     }
     if (path.current) {
       path.current.visible = visible;
@@ -163,16 +140,14 @@ export function TechHud() {
       const st = frame.trucks[sel];
       select.current.visible = wsel > 0.01 && st.visible;
       select.current.position.set(st.x, 0.06, st.z + 0.2);
-      mats.select.uniforms.uTime.value = t;
       mats.select.uniforms.uVis.value = THREE.MathUtils.smoothstep(wsel, 0.4, 1);
     }
-    // Telemetry labels follow the primary truck.
+    // Notes follow the primary truck.
     if (labelGroup.current) labelGroup.current.position.set(pt.x, 0, pt.z);
     const lv = THREE.MathUtils.smoothstep(w, 0.6, 1);
     labelRefs.current.forEach((el) => {
       if (el) el.style.opacity = String(lv);
     });
-    if (speedRef.current && lv > 0) speedRef.current.textContent = String(Math.round(runtime.speedMph));
   });
 
   const label = (i: number, k: string, v: React.ReactNode) => (
@@ -193,17 +168,16 @@ export function TechHud() {
       <mesh ref={ring} geometry={geos.ring} material={mats.ring} renderOrder={5} />
       <mesh ref={select} geometry={geos.sel} material={mats.select} renderOrder={5} />
       <mesh ref={brackets} geometry={geos.brackets} material={mats.bracket} renderOrder={5} />
-      <mesh ref={scan} geometry={geos.scan} material={mats.scan} renderOrder={6} />
       <mesh ref={path} geometry={geos.path} material={mats.path} renderOrder={4} />
       <group ref={labelGroup}>
         <Html portal={portal} position={[0, 5.6, -9.5]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
-          {label(0, "Unit VT-07 · demo", <><span ref={speedRef}>0</span> mph · I-40 W</>)}
+          {label(0, "Order number", "Tracked on the Veron site")}
         </Html>
         <Html portal={portal} position={[3.6, 4.6, 7]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
-          {label(1, "Cargo", "7 / 7 vehicles secured")}
+          {label(1, "At pickup", "Condition noted with the driver")}
         </Html>
         <Html portal={portal} position={[0, 0.5, -46]} center zIndexRange={[5, 0]} style={{ pointerEvents: "none" }}>
-          {label(2, "Next stop · demo", "ETA 14:20 · 312 mi")}
+          {label(2, "At delivery", "Checked against the pickup notes")}
         </Html>
       </group>
     </group>

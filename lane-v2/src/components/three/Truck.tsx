@@ -1,6 +1,6 @@
 "use client";
 // One car-carrier truck. Loads the GLB, applies final materials, spins wheels, articulates the trailer,
-// draws headlight beams + a soft contact shadow, and handles selection in the convoy scene.
+// draws a soft contact shadow, and handles selection in the convoy scene.
 import { useGLTF } from "@react-three/drei";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
@@ -41,34 +41,6 @@ function contactShadowTexture() {
   return shadowTex;
 }
 
-let beamMat: THREE.ShaderMaterial | null = null;
-function beamMaterial() {
-  if (beamMat) return beamMat;
-  beamMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    uniforms: { uOpacity: { value: 0.16 } },
-    vertexShader: /* glsl */ `
-      varying float vAlong; varying vec3 vN; varying vec3 vView;
-      void main(){
-        vAlong = 1.0 - uv.y;
-        vec4 mv = modelViewMatrix * vec4(position,1.0);
-        vN = normalize(normalMatrix * normal); vView = normalize(-mv.xyz);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform float uOpacity; varying float vAlong; varying vec3 vN; varying vec3 vView;
-      void main(){
-        float edge = pow(abs(dot(vN, vView)), 1.6);
-        float a = pow(vAlong, 2.2) * edge * uOpacity;
-        gl_FragColor = vec4(vec3(1.0,0.93,0.82)*a, a);
-      }`,
-  });
-  return beamMat;
-}
-
 interface Props {
   id: TruckKey;
   kind: VehicleId;
@@ -94,14 +66,6 @@ export function Truck({ id, kind }: Props) {
     });
     return { root, wheels, trailer: trailer as THREE.Object3D | null };
   }, [scene]);
-
-  const beams = useMemo(() => {
-    const g = new THREE.CylinderGeometry(2.6, 0.12, 16, 20, 1, true);
-    g.rotateX(-Math.PI / 2); // narrow end at +z (lamp), wide end toward -z
-    g.translate(0, 0, -8);
-    // uv.y: 1 at the lamp, 0 at the far end (CylinderGeometry uv.y runs bottom->top)
-    return g;
-  }, []);
 
   const selectable = id === "open" || id === "enclosed";
   const overUi = (e: ThreeEvent<PointerEvent | MouseEvent>) =>
@@ -141,12 +105,8 @@ export function Truck({ id, kind }: Props) {
       {/* soft contact shadow */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.02, 0.2]} renderOrder={1}>
         <planeGeometry args={[3.8, 27]} />
-        <meshBasicMaterial map={contactShadowTexture()} transparent depthWrite={false} opacity={0.9} color="#000" />
+        <meshBasicMaterial map={contactShadowTexture()} transparent depthWrite={false} opacity={0.62} color="#05080d" />
       </mesh>
-      {/* headlight beams (volumetric look through the fog) */}
-      {[-1.02, 1.02].map((x) => (
-        <mesh key={x} geometry={beams} material={beamMaterial()} position={[x, 1.11, -11.56]} renderOrder={2} />
-      ))}
     </group>
   );
 }

@@ -3,8 +3,8 @@
 // sections only change scene state through the shared scroll coordinate.
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
-import { EffectComposer, Bloom, Vignette, Noise, ToneMapping } from "@react-three/postprocessing";
-import { ToneMappingMode, BlendFunction } from "postprocessing";
+import { EffectComposer, Bloom, ToneMapping } from "@react-three/postprocessing";
+import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import { Suspense, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { Director } from "./Director";
@@ -50,27 +50,32 @@ function Precompile() {
   return null;
 }
 
+/** Studio-daylight reflections: a pale grey surround with soft overhead and horizon strips. */
 function Lighting() {
   return (
-    <Environment resolution={256} frames={1} environmentIntensity={0.85}>
-      <Lightformer form="rect" intensity={2.2} color="#d6e4ff" scale={[40, 3]} position={[0, 16, 0]} rotation-x={Math.PI / 2} />
-      <Lightformer form="rect" intensity={1.7} color="#6f9bff" scale={[60, 2.2]} position={[-24, 4, 0]} rotation-y={Math.PI / 2} />
-      <Lightformer form="rect" intensity={1.4} color="#9cc0ff" scale={[60, 1.6]} position={[24, 6, 0]} rotation-y={-Math.PI / 2} />
-      <Lightformer form="rect" intensity={1.2} color="#ffd8ae" scale={[14, 2]} position={[0, 3, -30]} />
-      <Lightformer form="ring" intensity={1.6} color="#ffffff" scale={6} position={[10, 9, 26]} />
+    <Environment resolution={256} frames={1} environmentIntensity={0.8}>
+      <color attach="background" args={["#a7afb8"]} />
+      <Lightformer form="rect" intensity={2.4} color="#ffffff" scale={[40, 6]} position={[0, 16, 0]} rotation-x={Math.PI / 2} />
+      <Lightformer form="rect" intensity={1.2} color="#e8eef6" scale={[60, 3]} position={[-24, 4, 0]} rotation-y={Math.PI / 2} />
+      <Lightformer form="rect" intensity={1.0} color="#eef2f6" scale={[60, 2.4]} position={[24, 6, 0]} rotation-y={-Math.PI / 2} />
+      <Lightformer form="rect" intensity={1.4} color="#fff3e4" scale={[14, 3]} position={[0, 3, -30]} />
+      <Lightformer form="rect" intensity={0.6} color="#5a6470" scale={[80, 20]} position={[0, -6, 0]} rotation-x={-Math.PI / 2} />
     </Environment>
   );
 }
 
+/** Bloom only matters for the night map (its dots are HDR); in daylight it stays almost off. */
 function Effects({ quality }: { quality: Quality }) {
+  const bloom = useRef<BloomEffect>(null);
+  useFrame(() => {
+    if (bloom.current) bloom.current.intensity = 0.12 + frame.params.map * 0.75;
+  });
   if (quality === "low") return null;
   const high = quality === "high";
   return (
     <EffectComposer multisampling={high ? 4 : 0} enableNormalPass={false}>
-      <Bloom mipmapBlur intensity={high ? 0.85 : 0.6} luminanceThreshold={0.95} luminanceSmoothing={0.2} radius={0.72} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Vignette eskil={false} offset={0.22} darkness={0.72} />
-      <Noise premultiply blendFunction={BlendFunction.SOFT_LIGHT} opacity={high ? 0.35 : 0.2} />
+      <Bloom ref={bloom} mipmapBlur intensity={0.12} luminanceThreshold={1.0} luminanceSmoothing={0.2} radius={0.72} />
+      <ToneMapping mode={ToneMappingMode.NEUTRAL} />
     </EffectComposer>
   );
 }
@@ -116,9 +121,9 @@ export default function Experience() {
       gl={{ antialias: isMobile, powerPreference: "high-performance", stencil: false, alpha: false }}
       camera={{ fov: 40, near: 0.5, far: 4000, position: [-26, 30, -70] }}
       onCreated={({ gl }) => {
-        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMapping = THREE.NeutralToneMapping;
         gl.outputColorSpace = THREE.SRGBColorSpace;
-        gl.setClearColor("#02050c");
+        gl.setClearColor("#e9ecef");
       }}
       eventSource={typeof document !== "undefined" ? document.body : undefined}
       eventPrefix="client"
@@ -134,6 +139,5 @@ export default function Experience() {
   );
 }
 
-// Exposed for debugging in the browser console.
 // Debug handles for tuning in the browser console (read-only use in production).
 if (typeof window !== "undefined") Object.assign(window, { __frame: frame, __SCENES: SCENES });

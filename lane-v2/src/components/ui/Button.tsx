@@ -1,22 +1,22 @@
 "use client";
-import { ArrowUpRight } from "./Icons";
+// Rectangular text buttons. No icons: the label says what happens.
 
-type Common = { children: React.ReactNode; variant?: "primary" | "ghost"; size?: "md" | "sm"; icon?: React.ReactNode; className?: string };
+type Common = { children: React.ReactNode; variant?: "primary" | "ghost"; size?: "md" | "sm"; className?: string };
 
-export function Btn({ children, variant = "primary", size = "md", icon, className = "", ...rest }: Common & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+const cls = (variant: string, size: string, className: string) => `btn btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`;
+
+export function Btn({ children, variant = "primary", size = "md", className = "", ...rest }: Common & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" className={`btn btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`} {...rest}>
-      <span>{children}</span>
-      <span className="btn-ico">{icon ?? <ArrowUpRight />}</span>
+    <button type="button" className={cls(variant, size, className)} {...rest}>
+      {children}
     </button>
   );
 }
 
-export function BtnLink({ children, variant = "primary", size = "md", icon, className = "", ...rest }: Common & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+export function BtnLink({ children, variant = "primary", size = "md", className = "", ...rest }: Common & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   return (
-    <a className={`btn btn-${variant} ${size === "sm" ? "btn-sm" : ""} ${className}`} {...rest}>
-      <span>{children}</span>
-      <span className="btn-ico">{icon ?? <ArrowUpRight />}</span>
+    <a className={cls(variant, size, className)} {...rest}>
+      {children}
     </a>
   );
 }

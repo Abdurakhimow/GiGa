@@ -1,11 +1,11 @@
 "use client";
-// The interstate: one procedural ground shader (asphalt, markings, lamp + headlight pools, radial
-// "transform" into a grid floor), plus instanced street furniture that scrolls with the world offset.
+// The interstate in daylight: one procedural ground shader (concrete lanes, asphalt shoulders, markings,
+// radial "transform" into a grid floor), plus instanced street furniture that scrolls with the world offset.
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { frame, TRUCK_KEYS } from "./frame";
+import { frame } from "./frame";
 import { skyState } from "./Sky";
 
 const LAMP_SPACING = 48;
@@ -23,9 +23,8 @@ void main(){
 }`;
 
 const groundFrag = /* glsl */ `
-uniform float uOffset, uReveal, uVis, uDawn, uFogDensity, uLampSpacing, uTime, uGrid;
+uniform float uOffset, uReveal, uVis, uDark, uFogDensity, uGrid;
 uniform vec3 uFogColor;
-uniform vec4 uTrucks[4];   // x, front z, intensity, rear z
 varying vec3 vWorld;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -45,19 +44,22 @@ void main(){
   float ourLanes = step(-5.4, x) * step(x, 5.4);
   float median   = step(-9.6, x) * step(x, -7.6);
   float oppPaved = step(-25.0, x) * step(x, -9.6);
+  float oppLanes = step(-23.0, x) * step(x, -12.0);
   float paved = max(ourPaved, oppPaved);
+  float lanes = max(ourLanes, oppLanes);
 
-  // --- surfaces ---
+  // --- surfaces: concrete lanes with transverse joints every 4.6 m, asphalt shoulders ---
   float n1 = noise(vec2(x * 2.7, zr * 2.7));
   float n2 = noise(vec2(x * 0.35, zr * 0.12));
-  vec3 asphalt = vec3(0.050, 0.054, 0.062) * (0.82 + n1 * 0.22 + n2 * 0.18);
+  vec3 concrete = vec3(0.37, 0.38, 0.39) * (0.9 + n1 * 0.08 + n2 * 0.1);
   float lanePos = fract((x + 5.4) / 3.6);
-  float tracks = (band(lanePos, 0.27, 0.14) + band(lanePos, 0.73, 0.14)) * ourLanes;
-  asphalt *= 1.0 - tracks * 0.14;
-  vec3 terrain = vec3(0.016, 0.02, 0.022) * (0.6 + noise(vec2(x * 0.12, zr * 0.12)) * 0.8);
-  vec3 concrete = vec3(0.085, 0.09, 0.098);
-  vec3 base = mix(terrain, asphalt, paved);
-  base = mix(base, concrete, median);
+  float tracks = (band(lanePos, 0.27, 0.16) + band(lanePos, 0.73, 0.16)) * ourLanes;
+  concrete *= 1.0 - tracks * 0.08;
+  concrete *= 1.0 - band(fract(zr / 4.6), 0.5, 0.012) * 0.35 * lanes;
+  vec3 shoulder = vec3(0.15, 0.155, 0.16) * (0.9 + n1 * 0.12);
+  vec3 terrain = vec3(0.30, 0.315, 0.32) * (0.82 + noise(vec2(x * 0.12, zr * 0.12)) * 0.3 + n1 * 0.05);
+  vec3 base = mix(terrain, mix(shoulder, concrete, lanes), paved);
+  base = mix(base, vec3(0.42, 0.43, 0.44), median);
 
   // --- markings (US layout: yellow left edge, white right edge, 10 ft dash / 30 ft gap) ---
   float dash = step(fract(zr / 12.2), 0.25);
@@ -65,51 +67,27 @@ void main(){
               + band(x, -22.45, 0.15) + (band(x, -15.4, 0.13) + band(x, -19.0, 0.13)) * dash;
   float yellow = band(x, -5.25, 0.15) + band(x, -11.75, 0.15);
   float reveal = 1.0 - smoothstep(uReveal * 440.0 - 40.0, uReveal * 440.0, abs(vWorld.z));
-
-  // --- lighting ---
-  float amb = 0.32 + uDawn * 0.85;
-  float lz = (fract(zr / uLampSpacing + 0.5) - 0.5) * uLampSpacing;
-  float pool = 0.0;
-  vec2 d1 = vec2(x + 4.4, lz); pool += exp(-dot(d1, d1) / 64.0);
-  vec2 d2 = vec2(x + 12.8, lz); pool += exp(-dot(d2, d2) / 64.0);
-  pool *= reveal;
-
-  float head = 0.0; float tail = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec4 tr = uTrucks[i];
-    float ahead = tr.y - vWorld.z;
-    float lat = x - tr.x;
-    float w = 1.0 + max(ahead, 0.0) * 0.15;
-    head += smoothstep(0.0, 3.0, ahead) * exp(-max(ahead, 0.0) / 24.0) * exp(-lat * lat / (2.0 * w * w)) * tr.z;
-    float behind = vWorld.z - tr.w;
-    tail += smoothstep(0.0, 0.6, behind) * exp(-max(behind, 0.0) / 2.6) * exp(-lat * lat / 2.2) * tr.z;
-  }
-  vec3 lampCol = vec3(1.0, 0.84, 0.64);
-  vec3 headCol = vec3(1.0, 0.94, 0.84);
-  vec3 lit = base * (amb + lampCol * pool * 2.4 + headCol * head * 3.4) + vec3(0.5, 0.02, 0.01) * tail * 0.18;
-
   float mk = clamp(white + yellow, 0.0, 1.0) * reveal * paved;
-  vec3 paint = mix(vec3(0.82), vec3(0.85, 0.6, 0.14), clamp(yellow, 0.0, 1.0));
-  vec3 markLit = paint * (amb * 0.55 + pool * 1.9 + head * 4.0 + 0.09);
-  vec3 road = mix(lit, markLit, mk);
+  vec3 paint = mix(vec3(0.86), vec3(0.82, 0.56, 0.1), clamp(yellow, 0.0, 1.0));
+  vec3 road = mix(base, paint, mk) * mix(1.0, 0.12, uDark);
 
-  // wet sheen: streaks of lamp reflection
-  road += lampCol * pool * 0.03 * smoothstep(0.55, 0.9, n2) * paved;
-
-  // --- technical grid floor revealed when the highway "transforms" ---
+  // --- grid floor revealed when the highway "transforms" (terminal / map scenes) ---
   vec2 gp = vWorld.xz / 8.0;
   vec2 gg = abs(fract(gp - 0.5) - 0.5) / fwidth(gp);
   float grid = 1.0 - min(min(gg.x, gg.y), 1.0);
   vec2 gp2 = vWorld.xz / 40.0;
   vec2 gg2 = abs(fract(gp2 - 0.5) - 0.5) / fwidth(gp2);
   float grid2 = 1.0 - min(min(gg2.x, gg2.y), 1.0);
-  vec3 floorCol = vec3(0.010, 0.016, 0.028) + vec3(0.06, 0.15, 0.36) * (grid * 0.22 + grid2 * 0.35) * uGrid;
+  vec3 dayFloor = vec3(0.56, 0.58, 0.6) * (1.0 - (grid * 0.08 + grid2 * 0.14) * uGrid);
+  vec3 nightFloor = vec3(0.010, 0.016, 0.028) + vec3(0.06, 0.15, 0.36) * (grid * 0.22 + grid2 * 0.35) * uGrid;
+  vec3 floorCol = mix(dayFloor, nightFloor, uDark);
 
   float r = length(vWorld.xz);
   float th = mix(-40.0, 720.0, uVis) + (noise(vWorld.xz * 0.04) - 0.5) * 36.0;
   float roadMask = 1.0 - smoothstep(th - 4.0, th, r);
-  float edge = (uVis > 0.002 && uVis < 0.998) ? exp(-abs(r - th) / 2.2) : 0.0;
-  vec3 col = mix(floorCol, road, roadMask) + vec3(0.12, 0.36, 1.0) * edge * 1.6;
+  float edge = (uVis > 0.002 && uVis < 0.998) ? exp(-abs(r - th) / 1.6) : 0.0;
+  vec3 col = mix(floorCol, road, roadMask);
+  col = mix(col, vec3(0.02, 0.18, 1.0), edge * 0.75);
 
   // --- fog ---
   float dist = length(vWorld - cameraPosition);
@@ -130,13 +108,10 @@ function Ground() {
           uOffset: { value: 0 },
           uReveal: { value: 0 },
           uVis: { value: 1 },
-          uDawn: { value: 0 },
+          uDark: { value: 0 },
           uFogDensity: { value: 0.01 },
           uFogColor: { value: new THREE.Color() },
-          uLampSpacing: { value: LAMP_SPACING },
-          uTime: { value: 0 },
           uGrid: { value: 1 },
-          uTrucks: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) },
         },
       }),
     [],
@@ -147,16 +122,10 @@ function Ground() {
     u.uOffset.value = frame.offset;
     u.uReveal.value = Math.min(1, frame.intro * 1.25);
     u.uVis.value = frame.params.road;
-    u.uDawn.value = frame.params.dawn;
+    u.uDark.value = skyState.dark;
     u.uFogDensity.value = frame.params.fog;
     u.uFogColor.value.copy(skyState.fog);
-    u.uTime.value = frame.time;
     u.uGrid.value = 1 - frame.params.terminal * 0.6;
-    TRUCK_KEYS.forEach((k, i) => {
-      const t = frame.trucks[k];
-      const on = t.visible ? Math.min(1, t.vis) * frame.params.road : 0;
-      (u.uTrucks.value[i] as THREE.Vector4).set(t.x, t.z - 11.9, on, t.z + 12.45);
-    });
   });
 
   return (
@@ -172,7 +141,6 @@ function Furniture() {
   const lampsGroup = useRef<THREE.Group>(null);
   const postsGroup = useRef<THREE.Group>(null);
   const reflGroup = useRef<THREE.Group>(null);
-  const headsRef = useRef<THREE.InstancedMesh>(null);
 
   const { poleGeo, headGeo, lampCount, postGeo, postCount, reflGeo, reflCount, barrierGeo, railGeo } = useMemo(() => {
     // Street lamp: median pole with two arms.
@@ -218,11 +186,11 @@ function Furniture() {
 
   const mats = useMemo(
     () => ({
-      pole: new THREE.MeshStandardMaterial({ color: "#2a2f36", metalness: 0.7, roughness: 0.45, transparent: true }),
-      head: new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true }),
-      concrete: new THREE.MeshStandardMaterial({ color: "#4a4f57", roughness: 0.9, metalness: 0 }),
-      rail: new THREE.MeshStandardMaterial({ color: "#8c939c", metalness: 0.85, roughness: 0.35 }),
-      refl: new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.8, 0.15), toneMapped: false }),
+      pole: new THREE.MeshStandardMaterial({ color: "#9aa1a9", metalness: 0.6, roughness: 0.42, transparent: true }),
+      head: new THREE.MeshStandardMaterial({ color: "#5b626b", metalness: 0.4, roughness: 0.5, transparent: true }),
+      concrete: new THREE.MeshStandardMaterial({ color: "#c3c8cd", roughness: 0.92, metalness: 0 }),
+      rail: new THREE.MeshStandardMaterial({ color: "#b2b9c1", metalness: 0.8, roughness: 0.35 }),
+      refl: new THREE.MeshBasicMaterial({ color: "#e09a1a" }),
     }),
     [],
   );
@@ -234,7 +202,6 @@ function Furniture() {
       o.position.set(-8.6, 0, lampZ(i));
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
-      m.setColorAt?.(i, new THREE.Color(0, 0, 0));
     }
     m.instanceMatrix.needsUpdate = true;
     m.userData.ready = true;
@@ -263,28 +230,14 @@ function Furniture() {
     m.userData.ready = true;
   };
 
-  const headColor = useMemo(() => new THREE.Color(), []);
-  const lampA = useRef<THREE.PointLight>(null);
-  const lampB = useRef<THREE.PointLight>(null);
   useFrame(() => {
     const off = frame.offset;
-    const z0 = ((off % LAMP_SPACING) + LAMP_SPACING) % LAMP_SPACING;
     if (lampsGroup.current) lampsGroup.current.position.z = off % LAMP_SPACING;
-    // The two lamps nearest the trucks cast real light, so highlights sweep over the bodywork as they pass.
-    // Out of town at dawn: the lit stretch ends, so the lamps fade out (keeps the contact headline clear).
-    const lampVis = 1 - THREE.MathUtils.smoothstep(frame.params.dawn, 0.35, 0.9);
+    // Lamps fade out for the contact scene so no pole crosses the headline.
+    const lampVis = frame.params.lamps;
     mats.pole.opacity = lampVis;
     mats.head.opacity = lampVis;
     if (lampsGroup.current) lampsGroup.current.visible = lampVis > 0.01;
-    const li = 230 * frame.params.road * lampVis * THREE.MathUtils.smoothstep(frame.intro, 0.05, 0.4);
-    if (lampA.current) {
-      lampA.current.position.z = z0 - LAMP_SPACING;
-      lampA.current.intensity = li;
-    }
-    if (lampB.current) {
-      lampB.current.position.z = z0;
-      lampB.current.intensity = li;
-    }
     if (postsGroup.current) postsGroup.current.position.z = off % 4;
     if (reflGroup.current) reflGroup.current.position.z = off % 16;
     const vis = frame.params.road;
@@ -292,36 +245,13 @@ function Furniture() {
       root.current.visible = vis > 0.01;
       root.current.scale.y = Math.max(0.001, THREE.MathUtils.smootherstep(vis, 0, 1));
     }
-    // Lamp heads switch on one after another during the intro (near to far).
-    const heads = headsRef.current;
-    if (heads && (frame.intro < 1 || !heads.userData.lit)) {
-      const z0 = lampsGroup.current?.position.z ?? 0;
-      const radius = Math.min(1, frame.intro * 1.25) * 440;
-      for (let i = 0; i < lampCount; i++) {
-        const z = lampZ(i) + z0;
-        const on = 1 - THREE.MathUtils.smoothstep(Math.abs(z), radius - 40, radius);
-        headColor.setRGB(3.2 * on, 2.7 * on, 2.1 * on);
-        heads.setColorAt(i, headColor);
-      }
-      if (heads.instanceColor) heads.instanceColor.needsUpdate = true;
-      heads.userData.lit = frame.intro >= 1;
-    }
   });
 
   return (
     <group ref={root}>
-      <pointLight ref={lampA} position={[-4.45, 9.7, 0]} color="#ffd9a8" distance={70} decay={2} intensity={0} />
-      <pointLight ref={lampB} position={[-4.45, 9.7, 0]} color="#ffd9a8" distance={70} decay={2} intensity={0} />
       <group ref={lampsGroup}>
         <instancedMesh ref={setupLamps} args={[poleGeo, mats.pole, lampCount]} frustumCulled={false} />
-        <instancedMesh
-          ref={(m) => {
-            setupLamps(m);
-            headsRef.current = m;
-          }}
-          args={[headGeo, mats.head, lampCount]}
-          frustumCulled={false}
-        />
+        <instancedMesh ref={setupLamps} args={[headGeo, mats.head, lampCount]} frustumCulled={false} />
       </group>
       <group ref={postsGroup}>
         <instancedMesh ref={setupPosts} args={[postGeo, mats.rail, postCount]} frustumCulled={false} />

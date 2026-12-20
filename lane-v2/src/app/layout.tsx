@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/manrope";
-import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/overpass";
+import "@fontsource-variable/overpass-mono";
 import "./globals.css";
 import { COMPANY } from "@/lib/config";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#02050c",
+  themeColor: "#e9ecef",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

@@ -17,7 +17,6 @@ export interface Spec {
 export interface Vehicle {
   id: VehicleId;
   name: string;
-  code: string;
   category: string;
   summary: string;
   capacity: Spec;
@@ -29,46 +28,38 @@ export const VEHICLES: Record<VehicleId, Vehicle> = {
   open: {
     id: "open",
     name: "Open Truck",
-    code: "VT-OC",
     category: "Open car carrier",
     summary: "The usual choice, at a lower price. Most cars ship this way.",
     capacity: { label: "Cargo capacity", value: "7–10 cars", countFrom: 7, count: 10, unit: "cars", src: "site" },
     specs: [
-      { label: "Vehicle category", value: "Two-level open carrier", src: "site" },
-      { label: "Overall length", value: "75 ft+", count: 75, unit: "ft+", src: "site" },
-      { label: "Height / width", value: "13′6″ · 8′6″", src: "placeholder" },
-      { label: "Loading configuration", value: "2 decks · hydraulic ramps", src: "placeholder" },
-      { label: "Cargo protection", value: "Open air · strapped wheel-lift", src: "placeholder" },
+      { label: "Category", value: "Two-level open carrier", src: "site" },
+      { label: "Length", value: "75 ft+", count: 75, unit: "ft+", src: "site" },
+      { label: "Height / width", value: "13′6″ / 8′6″", src: "placeholder" },
+      { label: "Loading", value: "2 decks, hydraulic ramps", src: "placeholder" },
+      { label: "Protection", value: "Open air, wheel straps", src: "placeholder" },
     ],
     capabilities: ["Everyday cars", "SUVs & pickups", "Non-running (winch)", "Multi-car orders"],
   },
   enclosed: {
     id: "enclosed",
     name: "Enclosed Truck",
-    code: "VT-EC",
     category: "Enclosed car carrier",
     summary: "Covered, for classic, luxury and low cars. No rain, road grime or stone chips.",
     capacity: { label: "Cargo capacity", value: "Up to 7 cars", count: 7, unit: "cars", src: "site" },
     specs: [
-      { label: "Vehicle category", value: "Fully enclosed carrier", src: "site" },
-      { label: "Overall length", value: "75 ft+", count: 75, unit: "ft+", src: "site" },
-      { label: "Height / width", value: "13′6″ · 8′6″", src: "placeholder" },
-      { label: "Loading configuration", value: "Liftgate · soft-tie straps", src: "placeholder" },
-      { label: "Cargo protection", value: "Fully covered, weather-sealed", src: "site" },
+      { label: "Category", value: "Fully enclosed carrier", src: "site" },
+      { label: "Length", value: "75 ft+", count: 75, unit: "ft+", src: "site" },
+      { label: "Height / width", value: "13′6″ / 8′6″", src: "placeholder" },
+      { label: "Loading", value: "Liftgate, soft-tie straps", src: "placeholder" },
+      { label: "Protection", value: "Fully covered, weather-sealed", src: "site" },
     ],
     capabilities: ["Classic & show cars", "Luxury & exotic", "Low clearance", "Zero road exposure"],
   },
 };
 
 export const HERO = {
-  eyebrow: "Car hauling · Lower 48 states",
   title: ["Engineered to move.", "Built to deliver."],
   text: "Advanced transportation solutions for modern global logistics.",
-  stats: [
-    { value: "48", label: "States served, any ZIP code", src: "site" as Source },
-    { value: "7–10", label: "Cars per open truck", src: "site" as Source },
-    { value: "2", label: "Transport modes: open & enclosed", src: "site" as Source },
-  ],
 };
 
 export const CAPABILITIES = [
@@ -121,17 +112,16 @@ export const NETWORK = {
 };
 
 export const PROCESS = [
-  { n: "01", title: "Send the details", text: "Pickup, delivery, the vehicle and whether it runs." },
-  { n: "02", title: "Get a price", text: "We call or email you with a price and a pickup date." },
-  { n: "03", title: "We pick up", text: "You and the driver note the car’s condition, then it’s loaded." },
-  { n: "04", title: "Delivered", text: "Check the car against the pickup notes and sign for it." },
+  { title: "Send the details", text: "Pickup, delivery, the vehicle and whether it runs." },
+  { title: "Get a price", text: "We call or email you with a price and a pickup date." },
+  { title: "We pick up", text: "You and the driver note the car’s condition, then it’s loaded." },
+  { title: "Delivered", text: "Check the car against the pickup notes and sign for it." },
 ];
 
 export const TECH = [
   { k: "Tracking", title: "Order-number tracking", text: "Every booking gets an order number. Enter it on the tracking page to see where your car is.", src: "site" as Source },
   { k: "Dispatch", title: "Route & pickup dispatch", text: "Pickup dates are confirmed by phone or email, matched to the trucks available on your lane.", src: "site" as Source },
   { k: "Condition", title: "Documented condition", text: "The car’s condition is noted with the driver at pickup and checked against it on delivery.", src: "site" as Source },
-  { k: "Fleet", title: "Fleet visibility", text: "Live position, status and ETA for every truck on the road.", src: "placeholder" as Source },
 ];
 
 export const FAQ = [

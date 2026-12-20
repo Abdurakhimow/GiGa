@@ -19,7 +19,8 @@ export interface SceneParams {
   map: number; // network map visibility
   terminal: number; // terminal visibility
   hud: number; // technology overlays
-  dawn: number; // 0 = night, 1 = blue-hour horizon
+  dark: number; // 0 = daylight, 1 = night (the network map)
+  lamps: number; // street-lamp visibility (0 keeps the contact headline clear)
   sway: number; // camera hand-held amount
 }
 
@@ -30,7 +31,7 @@ export interface SceneDef {
   params: SceneParams;
 }
 
-const base: SceneParams = { speed: 24, fog: 0.011, exposure: 1, road: 1, map: 0, terminal: 0, hud: 0, dawn: 0, sway: 1 };
+const base: SceneParams = { speed: 24, fog: 0.011, exposure: 1, road: 1, map: 0, terminal: 0, hud: 0, dark: 0, lamps: 1, sway: 1 };
 
 export const SCENES: SceneDef[] = [
   {
@@ -43,37 +44,37 @@ export const SCENES: SceneDef[] = [
     id: "fleet",
     pose: { pos: [50, 4.8, -7], target: [0, 8.4, -7], fov: 32, follow: 1 },
     mobilePose: { pos: [62, 5, 0.5], target: [0, 1.2, 0.5], fov: 44, follow: 1 },
-    params: { ...base, speed: 8, fog: 0.009, sway: 0.5 },
+    params: { ...base, speed: 8, fog: 0.0045, sway: 0.5 },
   },
   {
     id: "services",
-    pose: { pos: [-36, 27, -44], target: [13, 0, -7], fov: 36, follow: 1 },
+    pose: { pos: [-36, 27, -44], target: [19, 0, -14], fov: 36, follow: 1 },
     mobilePose: { pos: [-44, 40, -54], target: [0, 0, 0], fov: 46, follow: 1 },
-    params: { ...base, speed: 20, fog: 0.0075, sway: 0.6 },
+    params: { ...base, speed: 20, fog: 0.0055, sway: 0.6 },
   },
   {
     id: "network",
     pose: { pos: [-30, 190, 240], target: [-24, 0, 4], fov: 34, follow: 0 },
     mobilePose: { pos: [10, 260, 200], target: [10, 0, -34], fov: 46, follow: 0 },
-    params: { ...base, speed: 26, fog: 0.0024, road: 0, map: 1, exposure: 1.05, sway: 0.25 },
+    params: { ...base, speed: 26, fog: 0.0024, road: 0, map: 1, dark: 1, exposure: 1.05, sway: 0.25 },
   },
   {
     id: "about",
-    pose: { pos: [-31, 10.5, -33], target: [3, 3.2, 8], fov: 38, follow: 0 },
+    pose: { pos: [-31, 10.5, -33], target: [10, 6, 2], fov: 38, follow: 0 },
     mobilePose: { pos: [-38, 16, -44], target: [0, 2, 8], fov: 48, follow: 0 },
-    params: { ...base, speed: 0, fog: 0.0065, road: 0, terminal: 1, sway: 0.5 },
+    params: { ...base, speed: 0, fog: 0.005, road: 0, terminal: 1, sway: 0.5 },
   },
   {
     id: "technology",
     pose: { pos: [8, 42, 25], target: [0, 0, -3], fov: 38, follow: 1 },
     mobilePose: { pos: [4, 62, 30], target: [0, 0, -2], fov: 48, follow: 1 },
-    params: { ...base, speed: 18, fog: 0.0095, hud: 1, sway: 0.6 },
+    params: { ...base, speed: 18, fog: 0.007, hud: 1, sway: 0.6 },
   },
   {
     id: "contact",
     pose: { pos: [-5.5, 2.6, 34], target: [-9, 3.8, -40], fov: 36, follow: 1 },
     mobilePose: { pos: [3, 3, 42], target: [0, 3, -40], fov: 46, follow: 1 },
-    params: { ...base, speed: 22, fog: 0.0085, dawn: 1, exposure: 1.0, sway: 0.4 },
+    params: { ...base, speed: 22, fog: 0.0085, lamps: 0, sway: 0.4 },
   },
 ];
 

@@ -1,19 +1,23 @@
 "use client";
-// Night / blue-hour sky dome, distant hill silhouettes, fog and the key lights.
+// Sky dome, distant hill silhouettes, fog and the key lights. Daylight everywhere except the network
+// map, which is shown at night (params.dark).
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { frame } from "./frame";
+import { useSite } from "@/lib/store";
 
 /** Colours shared with the custom shaders (road, map) so their fog matches the sky. */
 export const skyState = {
-  fog: new THREE.Color("#08132a"),
+  fog: new THREE.Color("#e9ecef"),
   horizon: new THREE.Color(),
+  /** 0 = day, 1 = night; params.dark remapped so the switch happens mid-transition. */
+  dark: 0,
 };
 
-const NIGHT = { zenith: new THREE.Color("#010309"), horizon: new THREE.Color("#0a1833"), glow: new THREE.Color("#16346e"), fog: new THREE.Color("#07122a") };
-const DAWN = { zenith: new THREE.Color("#06122b"), horizon: new THREE.Color("#1f3c6c"), glow: new THREE.Color("#8eaad9"), fog: new THREE.Color("#152b52") };
-const MAP = { fog: new THREE.Color("#040a17") };
+/** Day haze is the page colour, so the world fades into the page at the horizon. */
+const DAY = { zenith: new THREE.Color("#ccd5df"), horizon: new THREE.Color("#f4f6f8"), glow: new THREE.Color("#fafbfc"), fog: new THREE.Color("#f4f6f8") };
+const NIGHT = { zenith: new THREE.Color("#010309"), horizon: new THREE.Color("#0a1833"), glow: new THREE.Color("#16346e"), fog: new THREE.Color("#040a17") };
 
 const skyVert = /* glsl */ `
 varying vec3 vDir;
@@ -22,24 +26,22 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
 }`;
 const skyFrag = /* glsl */ `
-uniform vec3 uZenith, uHorizon, uGlow; uniform float uDawn, uTime, uStars;
+uniform vec3 uZenith, uHorizon, uGlow; uniform float uDark, uTime, uStars;
 varying vec3 vDir;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5453); }
 void main(){
   vec3 d = normalize(vDir);
   float h = d.y;
   vec3 col = mix(uHorizon, uZenith, smoothstep(-0.02, 0.55, h));
-  col += uGlow * exp(-abs(h) * 12.0) * 0.75;
-  vec2 dir = normalize(d.xz + 1e-5);
-  float toward = max(0.0, dot(dir, vec2(0.0, -1.0)));
-  col += vec3(1.0, 0.62, 0.36) * uDawn * pow(toward, 5.0) * exp(-max(h, 0.0) * 10.0) * 0.55;
+  col = mix(col, uGlow, exp(-abs(h) * 12.0) * mix(0.6, 0.0, uDark));
+  col += uGlow * exp(-abs(h) * 12.0) * 0.75 * uDark;
   vec2 sp = vec2(atan(d.z, d.x) * 180.0, h * 260.0);
   vec2 cell = floor(sp);
   float s = hash(cell);
   vec2 f = fract(sp) - 0.5;
   float star = step(0.9965, s) * smoothstep(0.35, 0.0, length(f)) * smoothstep(0.08, 0.45, h);
   star *= 0.6 + 0.4 * sin(uTime * 2.0 + s * 80.0);
-  col += vec3(0.75, 0.85, 1.0) * star * uStars * (1.0 - uDawn * 0.85);
+  col += vec3(0.75, 0.85, 1.0) * star * uStars * uDark;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -73,11 +75,10 @@ function Hills() {
     return g;
   }, []);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#050b18", fog: false, side: THREE.DoubleSide }), []);
+  const day = useMemo(() => new THREE.Color("#d8dee4"), []);
   const night = useMemo(() => new THREE.Color("#030812"), []);
-  const dawn = useMemo(() => new THREE.Color("#152747"), []);
   useFrame(() => {
-    mat.color.copy(night).lerp(dawn, frame.params.dawn);
-    mat.opacity = 1;
+    mat.color.copy(day).lerp(night, skyState.dark);
   });
   return <mesh geometry={geo} material={mat} renderOrder={-2} />;
 }
@@ -86,7 +87,7 @@ export function Sky() {
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
-  const moon = useRef<THREE.DirectionalLight>(null);
+  const sun = useRef<THREE.DirectionalLight>(null);
   const fill = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
 
@@ -101,7 +102,7 @@ export function Sky() {
           uZenith: { value: new THREE.Color() },
           uHorizon: { value: new THREE.Color() },
           uGlow: { value: new THREE.Color() },
-          uDawn: { value: 0 },
+          uDark: { value: 0 },
           uTime: { value: 0 },
           uStars: { value: 1 },
         },
@@ -109,26 +110,49 @@ export function Sky() {
     [],
   );
 
-  const fog = useMemo(() => new THREE.FogExp2("#07122a", 0.01), []);
+  const fog = useMemo(() => new THREE.FogExp2("#e9ecef", 0.01), []);
+  const sunDay = useMemo(() => new THREE.Color("#fff4e8"), []);
+  const sunNight = useMemo(() => new THREE.Color("#c9d6ff"), []);
+  const hemiSky = useMemo(() => [new THREE.Color("#ffffff"), new THREE.Color("#7d93c4")], []);
+  const hemiGround = useMemo(() => [new THREE.Color("#a9b0b8"), new THREE.Color("#0a0c10")], []);
+  const rimDay = useMemo(() => new THREE.Color("#e1e9f7"), []);
+  const rimNight = useMemo(() => new THREE.Color("#4b7dff"), []);
+  const rim = useRef<THREE.DirectionalLight>(null);
   scene.fog = fog;
 
   useFrame(() => {
     const p = frame.params;
-    const k = p.dawn;
+    const k = THREE.MathUtils.smoothstep(p.dark, 0.3, 0.7);
+    skyState.dark = k;
+    // The HTML overlay follows the scene's light (with hysteresis so it never flickers).
+    const dark = useSite.getState().sceneDark;
+    if (!dark && k > 0.55) useSite.getState().setSceneDark(true);
+    else if (dark && k < 0.45) useSite.getState().setSceneDark(false);
     const u = mat.uniforms;
-    u.uZenith.value.copy(NIGHT.zenith).lerp(DAWN.zenith, k);
-    u.uHorizon.value.copy(NIGHT.horizon).lerp(DAWN.horizon, k);
-    u.uGlow.value.copy(NIGHT.glow).lerp(DAWN.glow, k);
-    u.uDawn.value = k;
+    u.uZenith.value.copy(DAY.zenith).lerp(NIGHT.zenith, k);
+    u.uHorizon.value.copy(DAY.horizon).lerp(NIGHT.horizon, k);
+    u.uGlow.value.copy(DAY.glow).lerp(NIGHT.glow, k);
+    u.uDark.value = k;
     u.uTime.value = frame.time;
-    u.uStars.value = 1 - p.map * 0.3;
-    skyState.fog.copy(NIGHT.fog).lerp(DAWN.fog, k).lerp(MAP.fog, p.map * 0.85);
+    u.uStars.value = 0.7;
+    skyState.fog.copy(DAY.fog).lerp(NIGHT.fog, k);
     skyState.horizon.copy(u.uHorizon.value);
     fog.color.copy(skyState.fog);
     fog.density = p.fog;
-    gl.toneMappingExposure = p.exposure * Math.min(1, 0.25 + frame.intro * 1.5);
-    if (moon.current) moon.current.intensity = 1.5 + k * 1.2;
-    if (hemi.current) hemi.current.intensity = 0.5 + k * 0.6;
+    gl.toneMappingExposure = p.exposure * Math.min(1, 0.8 + frame.intro);
+    if (sun.current) {
+      sun.current.color.copy(sunDay).lerp(sunNight, k);
+      sun.current.intensity = THREE.MathUtils.lerp(3.1, 1.5, k);
+    }
+    if (hemi.current) {
+      hemi.current.color.copy(hemiSky[0]).lerp(hemiSky[1], k);
+      hemi.current.groundColor.copy(hemiGround[0]).lerp(hemiGround[1], k);
+      hemi.current.intensity = THREE.MathUtils.lerp(0.9, 0.5, k);
+    }
+    if (rim.current) {
+      rim.current.color.copy(rimDay).lerp(rimNight, k);
+      rim.current.intensity = THREE.MathUtils.lerp(0.6, 0.55, k);
+    }
     // Soft fill from just above the camera, so whichever side of a vehicle we look at keeps its form.
     const f = fill.current;
     if (f) {
@@ -144,10 +168,10 @@ export function Sky() {
         <sphereGeometry args={[1800, 32, 16]} />
       </mesh>
       <Hills />
-      <hemisphereLight ref={hemi} args={["#7d93c4", "#0a0c10", 0.5]} />
-      <directionalLight ref={moon} position={[-40, 60, -30]} intensity={1.5} color="#c9d6ff" />
-      <directionalLight position={[30, 12, 40]} intensity={0.55} color="#4b7dff" />
-      <directionalLight ref={fill} intensity={0.75} color="#d9e4ff" />
+      <hemisphereLight ref={hemi} args={["#ffffff", "#a9b0b8", 1.15]} />
+      <directionalLight ref={sun} position={[-40, 60, -30]} intensity={2.6} color="#fff4e8" />
+      <directionalLight ref={rim} position={[30, 12, 40]} intensity={0.6} color="#e1e9f7" />
+      <directionalLight ref={fill} intensity={0.45} color="#eef2f8" />
     </>
   );
 }

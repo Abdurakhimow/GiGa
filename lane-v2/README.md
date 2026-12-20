@@ -4,15 +4,38 @@ Second version of the Veron Transport LLC website (current site: temp.lane.uz). 
 real-time WebGL scene runs behind the whole page, and the HTML interface sits on top of it. Scrolling
 moves the camera and the world through seven scenes.
 
+The site uses a light theme. The world is in daylight and its haze is the page colour, so the scene
+fades into the page at the horizon. Only the Network scene is at night, and the interface switches to
+light-on-dark while it is on screen (see "Design system" below).
+
 | # | Section      | 3D scene |
 |---|--------------|----------|
-| 01 | Hero        | Night interstate builds in, the open car carrier drives in under a tracking camera. Selecting **Open / Enclosed** runs an overtake: the other truck enters from behind, passes, takes the lane, and the first one drops back. It works in both directions, without a page reload. |
-| 02 | Fleet       | Side view, the truck slows to 18 mph, full specification sheet. |
+| 01 | Hero        | The interstate builds in, the open car carrier drives in under a tracking camera. Selecting **Open / Enclosed** runs an overtake: the other truck enters from behind, passes, takes the lane, and the first one drops back. It works in both directions, without a page reload. |
+| 02 | Fleet       | Side view, the truck slows down, full specification sheet. |
 | 03 | Services    | Camera pulls back over a four-truck convoy. Trucks can be selected with a click or from the capability list. |
-| 04 | Network     | The highway dissolves into a grid floor and a 3D dot map of the lower 48, with animated lanes between hubs. |
-| 05 | About       | Terminal: warehouse with docks, trucks backed in, car storage yard. |
-| 06 | Technology  | Top-down tracking view: scan sheet, route chevrons, live telemetry labels. |
-| 07 | Contact     | Blue hour behind the truck. "Let's move your business forward." |
+| 04 | Network     | Night falls, the highway dissolves into a grid floor and a 3D dot map of the lower 48, with animated lanes between hubs. |
+| 05 | About       | Back in daylight: an illustrative terminal (unbranded warehouse with docks, trucks backed in, car storage yard). |
+| 06 | Technology  | Top-down view: route chevrons and notes on what is recorded along a shipment. |
+| 07 | Contact     | Behind the truck on the open road, lamps gone. "Let's move your business forward." |
+
+## Design system
+
+- **Colour.** One background (`#e9ecef`, cool grey), ink text (`#0b1626`), brand navy (`#0b2545`) for
+  primary buttons, and cobalt (`#1e6bff`) only for state: the active nav item, the selected trailer,
+  focus and the technology linework. The tokens live in `src/app/globals.css`. `.theme-dark` redefines
+  the same tokens, and `page.tsx` applies it while the 3D scene is at night (`useSite.sceneDark`, set
+  by `Sky.tsx` with hysteresis). Text colours ease over 0.4 s at the switch.
+- **Type.** Overpass (from Highway Gothic, the lettering of US interstate signs) for everything, and
+  Overpass Mono only for measurements and identifiers: spec values, USDOT/MC, the order number field
+  and the phone number. Uppercase is reserved for the two display headlines and the vehicle names.
+- **Components.** Rectangular buttons (3 px radius) with text labels and no icons. The spec sheet is
+  the one surface that sits on a panel, because it floats over the moving scene. Everything else is
+  laid out on hairlines. About and Technology end in a full-width caption band.
+- **Motion.** The camera move is the motion. The hero headline rises once after the loader; nothing
+  else fades or slides in on scroll.
+- **Left out on purpose.** No arrows on buttons, no separator dots, no eyebrow labels or numbered
+  section badges, no pills, no pulsing status dots, no glows, grain or vignette, no made-up figures.
+  The only numbers on the page come from the current site, or carry a TBC tag.
 
 ## Stack
 
@@ -42,11 +65,10 @@ Values confirmed by the current site are used as is. Everything else is clearly 
 code and in the UI (an amber **TBC** tag):
 
 - `src/lib/config.ts` holds the street address (`Street, City, ST 00000`).
-- `src/lib/content.ts` has every spec with `src: "placeholder"`: height and width, loading
-  configuration, and cargo protection details for both trucks. The "Fleet visibility" technology item
-  is a placeholder too.
-- The live shipment card, the HUD telemetry ("Unit VT-07"), the terminal and the network lanes are
-  illustrative, and the UI labels them that way ("demo", "illustrative").
+- `src/lib/content.ts` has every spec with `src: "placeholder"`: height and width, loading, and the
+  open truck's protection details.
+- The terminal and the network lanes are illustrative, and the UI says so. The terminal carries no
+  Veron branding for that reason.
 
 ## 3D assets
 
@@ -71,27 +93,28 @@ names can replace these files directly.
 ## Architecture
 
 - `src/components/three/Experience.tsx` holds the single `<Canvas>`. It is mounted once and never
-  re-created, adapts quality through `PerformanceMonitor`, and applies post-processing on medium and
-  high quality.
+  re-created, adapts quality through `PerformanceMonitor`, and uses Khronos PBR Neutral tone mapping
+  so brand colours render as specified. On medium and high quality a light bloom runs, which only
+  becomes visible on the night map.
 - `Director.tsx` runs first each frame. It damps the scroll position, blends the scene parameters
-  (speed, fog, map, terminal and HUD visibility, dawn), moves the treadmill world, and positions the
+  (speed, fog, map, terminal and HUD visibility, `dark`, `lamps`), moves the treadmill world, and positions the
   trucks (scene slots, overtake, intro).
 - `CameraRig.tsx` blends the camera poses of the active scenes (`src/lib/scenes.ts`) and adds the
   intro crane, a hand-held drift and pointer parallax.
 - `src/lib/scenes.ts` sets each scene's camera pose (desktop and mobile), its parameters and its
   truck slots.
-- The sections (`src/components/sections/*`) are tall scroll blocks with a sticky overlay. Their
-  `[data-anim]` elements reveal through ScrollTrigger.
+- The sections (`src/components/sections/*`) are tall scroll blocks with a sticky overlay. Content
+  taller than the screen (phones, short laptops) scrolls until its end shows, then pins.
 
 ### Performance and accessibility
 
-- The geometry is instanced: lamps, guardrail posts, traffic, yard cars and map dots. Merged meshes
+- The geometry is instanced: lamp poles, guardrail posts, traffic, yard cars and map dots. Merged meshes
   are used per material. Models are meshopt-compressed and loaded lazily after first paint, and
   shaders are precompiled.
 - The device pixel ratio and effects step down automatically when the frame rate drops. Phones get
   fewer yard cars, MSAA instead of the composer, and dedicated camera poses.
 - `prefers-reduced-motion`: the intro is skipped, the overtake becomes an instant swap, camera drift
-  is off, the camera moves quickly, and text is shown without animation.
+  is off, the camera moves quickly, and the headline is shown without animation.
 - The vehicle selector is a radio group. The quote dialog has a focus trap, closes on Escape and has
   a honeypot field.
 

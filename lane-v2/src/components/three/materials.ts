@@ -11,7 +11,7 @@ function create(name: string, variant: string): THREE.Material {
   const dim = variant === "parked";
   switch (name) {
     case "paint_tractor":
-      return new THREE.MeshPhysicalMaterial({ name, color: "#d3d9e1", metalness: 0.18, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.04 });
+      return new THREE.MeshPhysicalMaterial({ name, color: "#262b33", metalness: 0.4, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04 });
     case "paint_tractor_b":
       return new THREE.MeshPhysicalMaterial({ name, color: "#1b4fd8", metalness: 0.35, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05 });
     case "paint_trailer":
@@ -33,11 +33,11 @@ function create(name: string, variant: string): THREE.Material {
     case "glass":
       return new THREE.MeshPhysicalMaterial({ name, color: "#04070d", metalness: 0.3, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6 });
     case "light_head":
-      return new THREE.MeshBasicMaterial({ name, color: dim ? glow(0.8, 0.82, 0.85, 0.35) : glow(1, 0.95, 0.86, 7), toneMapped: dim });
+      return new THREE.MeshBasicMaterial({ name, color: dim ? glow(0.8, 0.82, 0.85, 0.35) : glow(1, 0.97, 0.92, 1.9), toneMapped: dim });
     case "light_tail":
-      return new THREE.MeshBasicMaterial({ name, color: dim ? glow(0.35, 0.03, 0.03, 1) : glow(1, 0.07, 0.05, 4.5), toneMapped: dim });
+      return new THREE.MeshBasicMaterial({ name, color: dim ? glow(0.35, 0.03, 0.03, 1) : glow(1, 0.07, 0.05, 2.2), toneMapped: dim });
     case "light_marker":
-      return new THREE.MeshBasicMaterial({ name, color: dim ? glow(0.4, 0.22, 0.05, 1) : glow(1, 0.5, 0.08, 3.2), toneMapped: dim });
+      return new THREE.MeshBasicMaterial({ name, color: dim ? glow(0.4, 0.22, 0.05, 1) : glow(1, 0.5, 0.08, 1.8), toneMapped: dim });
     case "car_paint":
       return new THREE.MeshPhysicalMaterial({ name, color: "#ffffff", vertexColors: true, metalness: 0.55, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06 });
     case "brand":
@@ -97,7 +97,7 @@ export function brandTexture() {
     g.font = "500 26px ui-monospace, SFMono-Regular, Menlo, monospace";
     g.fillStyle = "rgba(223,234,248,0.85)";
     g.textAlign = "right";
-    g.fillText(`ENCLOSED AUTO TRANSPORT   ·   USDOT ${COMPANY.usdot}`, W * 0.96, H * 0.9);
+    g.fillText(`ENCLOSED AUTO TRANSPORT      USDOT ${COMPANY.usdot}`, W * 0.96, H * 0.9);
     if (logo) {
       const lw = W * 0.4;
       const lh = (lw * 300) / 1545;
